@@ -6,7 +6,7 @@
 <title>賞状メーカー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Yuji+Syuku&family=Klee+One:wght@600&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Kaisei+Tokumin:wght@800&family=Yuji+Syuku&family=Klee+One:wght@600&family=Zen+Maru+Gothic:wght@700&family=BIZ+UDPGothic:wght@700&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
 <style id="pageStyle">@page { size: 182mm 257mm; margin: 0; }</style>
 <style>
 :root {
@@ -40,7 +40,7 @@ header p { margin: 0; color: var(--sub); font-size: 13px; }
 .thumb span { font-size: 11.5px; display: block; line-height: 1.3; }
 label.f { display: block; margin: 0 0 10px; font-size: 13px; color: var(--sub); }
 label.f input, label.f textarea, label.f select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; }
-label.f textarea { resize: vertical; line-height: 1.6; }
+label.f textarea { resize: vertical; line-height: 1.6; overflow: hidden; min-height: 42px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
 .hint { font-size: 12px; color: var(--sub); margin: 4px 0 0; line-height: 1.6; }
@@ -51,16 +51,23 @@ input[type=range] { width: 100%; }
 .paper { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden; }
 .paper > svg, .paper > .frameimg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .content { position: absolute; display: flex; flex-direction: column; color: #1a1a1a; }
-.content .title { text-align: center; line-height: 1.2; white-space: nowrap; }
-.content .who { text-align: center; line-height: 1.4; }
-.content .who .grade { display: block; }
-.content .who .name { white-space: nowrap; }
-.content .body { flex: 1 1 auto; white-space: pre; line-height: 1.85; display: flex; flex-direction: column; justify-content: center; }
-.content .date { line-height: 1.6; padding-inline-start: 1em; }
-.content .from { text-align: end; white-space: pre; line-height: 1.6; }
+.content .it { white-space: pre; position: relative; cursor: pointer; }
+.content .it-body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+.content .it.sel { outline: 1.5px dashed rgba(181,82,43,.8); outline-offset: 2px; }
 .content.tate { writing-mode: vertical-rl; }
 .content.tate .tcy { text-combine-upright: all; -webkit-text-combine: horizontal; }
-.content.tate .who { text-align: center; }
+.adj { background: #faf8f4; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.adj-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.adj-l { width: 60px; font-size: 13px; color: var(--sub); flex: none; }
+.adj-row .seg { flex: 1; }
+.adj-row .seg button { padding: 7px 4px; min-width: 0; font-size: 13px; }
+.adj-row output { min-width: 52px; text-align: center; font-weight: bold; }
+.mini-btn { padding: 8px 10px; border: 1px solid var(--line); background: #fff; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); }
+.mini-btn:active { background: var(--accent-soft); }
+.pad { display: grid; grid-template-areas: ". u ." "l c r" ". d ."; gap: 4px; }
+select.sel { flex: 1; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 15px; background: #fff; color: var(--ink); }
+label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink); }
+label.chk input { width: 20px; height: 20px; }
 @media (max-width: 820px) {
   .wrap { grid-template-columns: 1fr; }
   .panel { max-height: none; border-right: 0; order: 2; }
@@ -75,6 +82,7 @@ input[type=range] { width: 100%; }
   .preview { display: block; padding: 0; background: #fff; max-height: none; position: static; overflow: visible; }
   .stage { width: auto !important; height: auto !important; }
   .paper { position: relative; transform: none !important; box-shadow: none; }
+  .content .it.sel { outline: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
@@ -97,24 +105,20 @@ input[type=range] { width: 100%; }
       <div class="thumbs" id="thumbs"></div>
     </div>
     <div class="step">
-      <h2><span class="num">4</span>文字</h2>
+      <h2><span class="num">4</span>文字を入れる</h2>
       <div class="seg" id="dirSeg" style="margin-bottom:12px"></div>
-      <label class="f">題名<input id="t_title"></label>
-      <label class="f">学年・組（空けておくと出ません）<input id="t_grade"></label>
+      <p class="hint" style="margin:-4px 0 10px">どの欄も、Enterキーで改行できます。</p>
+      <label class="f">題名<textarea id="t_title" rows="1"></textarea></label>
+      <label class="f">学年・組（空けておくと出ません）<textarea id="t_grade" rows="1"></textarea></label>
       <div class="row">
-        <label class="f" style="flex:2">名前<input id="t_name"></label>
+        <label class="f" style="flex:2">名前<textarea id="t_name" rows="1"></textarea></label>
         <label class="f">よび方<select id="t_hon"><option>殿</option><option>さん</option><option>くん</option><option>様</option><option value="">なし</option></select></label>
       </div>
-      <label class="f">本文（改行したところで行が変わります）<textarea id="t_body" rows="4"></textarea></label>
-      <label class="f">日付<input id="t_date"></label>
-      <label class="f">贈る人（改行できます）<textarea id="t_from" rows="2"></textarea></label>
+      <label class="f">本文<textarea id="t_body" rows="4"></textarea></label>
+      <label class="f">日付<textarea id="t_date" rows="1"></textarea></label>
+      <label class="f">贈る人<textarea id="t_from" rows="2"></textarea></label>
       <div class="row">
-        <label class="f">文字の形<select id="t_font">
-          <option value="mincho">明朝（きちんと）</option>
-          <option value="fude">筆文字</option>
-          <option value="kyoka">教科書体ふう</option>
-          <option value="maru">まる文字（やさしい）</option>
-        </select></label>
+        <label class="f">全体の文字の形<select id="t_font"></select></label>
         <label class="f">文字の色<select id="t_color">
           <option value="#1a1a1a">黒</option>
           <option value="#1f2f5c">紺</option>
@@ -122,11 +126,36 @@ input[type=range] { width: 100%; }
           <option value="#5b3a1a">こげ茶</option>
         </select></label>
       </div>
-      <label class="f">本文の文字の大きさ<input type="range" id="t_scale" min="70" max="130" step="5"></label>
-      <p class="hint">文字が多いときは、紙からはみ出ないように自動で小さくなります。</p>
+    </div>
+    <div class="step" id="adjustStep">
+      <h2><span class="num">5</span>文字の調整</h2>
+      <p class="hint" style="margin:-4px 0 8px">直したい項目をえらびます。見本の文字をさわっても、えらべます。</p>
+      <div class="tabs" id="itemTabs"></div>
+      <div class="adj">
+        <div class="adj-row"><span class="adj-l">大きさ</span>
+          <button class="mini-btn" data-act="size-">小さく</button>
+          <output id="a_sizeOut">100%</output>
+          <button class="mini-btn" data-act="size+">大きく</button>
+        </div>
+        <div class="adj-row"><span class="adj-l" id="alignLabel">寄せ</span><div class="seg" id="alignSeg"></div></div>
+        <div class="adj-row"><span class="adj-l">位置</span>
+          <div class="pad">
+            <button class="mini-btn" data-act="up" style="grid-area:u">▲ 上</button>
+            <button class="mini-btn" data-act="left" style="grid-area:l">◀ 左</button>
+            <button class="mini-btn" data-act="reset-pos" style="grid-area:c">もどす</button>
+            <button class="mini-btn" data-act="right" style="grid-area:r">右 ▶</button>
+            <button class="mini-btn" data-act="down" style="grid-area:d">▼ 下</button>
+          </div>
+        </div>
+        <div class="adj-row"><span class="adj-l">字の間</span><div class="seg" id="lsSeg"></div></div>
+        <div class="adj-row"><span class="adj-l">文字の形</span><select id="a_font" class="sel"></select></div>
+        <div class="adj-row" style="justify-content:flex-end"><button class="mini-btn" data-act="reset-item">この項目をもとにもどす</button></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="t_autofit"> 紙からはみ出るときは、全体を自動で小さくする</label>
+      <button class="mini-btn" data-act="reset-all" style="width:100%;margin-top:8px">文字の調整を全部もとにもどす</button>
     </div>
     <div class="step">
-      <h2><span class="num">5</span>印刷・PDF保存</h2>
+      <h2><span class="num">6</span>印刷・PDF保存</h2>
       <button class="print" id="printBtn">印刷する</button>
       <p class="hint">印刷の画面で次のようにすると、きれいに出ます。<br>
         1. 用紙サイズを、えらんだ大きさにする<br>
@@ -150,11 +179,24 @@ for (const k in HOUOU_SRC) {
 }
 const SIZES = [['B5', 182, 257], ['A4', 210, 297], ['B4', 257, 364], ['A3', 297, 420]];
 const FONTS = {
-  mincho: '"Shippori Mincho B1", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "MS Mincho", serif',
-  fude: '"Yuji Syuku", "HG正楷書体-PRO", "HGSeikaishotaiPRO", "Yu Mincho", serif',
-  kyoka: '"Klee One", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 N-R", "Yu Mincho", serif',
-  maru: '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "HG丸ｺﾞｼｯｸM-PRO", sans-serif'
+  mincho: ['明朝（きちんと）', '"Shippori Mincho B1", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "MS Mincho", serif'],
+  futomin: ['太い明朝', '"Kaisei Tokumin", "Shippori Mincho B1", "Yu Mincho", "MS Mincho", serif'],
+  fude: ['筆文字', '"Yuji Syuku", "HG正楷書体-PRO", "HGSeikaishotaiPRO", "Yu Mincho", serif'],
+  kyoka: ['教科書体ふう', '"Klee One", "UD Digi Kyokasho N-R", "UD デジタル 教科書体 N-R", "Yu Mincho", serif'],
+  maru: ['まる文字（やさしい）', '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "HG丸ｺﾞｼｯｸM-PRO", sans-serif'],
+  gothic: ['ゴシック', '"BIZ UDPGothic", "Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif'],
+  pop: ['ポップ', '"Mochiy Pop One", "HG創英角ﾎﾟｯﾌﾟ体", "Zen Maru Gothic", sans-serif']
 };
+const ITEMS = [['title', '題名'], ['grade', '学年・組'], ['name', '名前'], ['body', '本文'], ['date', '日付'], ['from', '贈る人']];
+const BASE = { grade: 50, name: 80, body: 64, date: 46, from: 50 };     // 文字の大きさのもと（紙の短い辺＝1000）
+const LH = { title: 1.25, grade: 1.4, name: 1.4, body: 1.85, date: 1.6, from: 1.6 };
+const GAP = { title: 34, grade: 0, name: 34, body: 26, date: 22, from: 0 };
+const ITEM_DEF = {
+  title: { align: 'center', ls: 'auto' }, grade: { align: 'center' }, name: { align: 'center' },
+  body: { align: 'start' }, date: { align: 'start', dx: 0 }, from: { align: 'end' }
+};
+const LS = [['auto', '自動'], ['0', 'ふつう'], ['0.15', '少し広い'], ['0.4', '広い'], ['0.8', 'もっと広い']];
+const itemDef = k => Object.assign({ size: 100, align: 'start', dx: 0, dy: 0, font: '', ls: 'auto' }, ITEM_DEF[k]);
 function todayWareki() {
   const d = new Date(); const y = d.getFullYear() - 2018;
   return `令和${y === 1 ? '元' : y}年${d.getMonth() + 1}月${d.getDate()}日`;
@@ -164,10 +206,13 @@ const DEFAULT = {
   title: '賞状', grade: '6年1組', name: '〇〇　〇〇', hon: 'さん',
   body: 'あなたは〇〇において\nすばらしい成果をあげました\nよってこれを賞します',
   date: todayWareki(), from: '〇〇小学校\n6年1組担任　〇〇　〇〇',
-  font: 'mincho', color: '#1a1a1a', scale: 100
+  font: 'mincho', color: '#1a1a1a', autofit: true, cur: 'title', items: {}
 };
 let S = Object.assign({}, DEFAULT);
 try { const saved = JSON.parse(localStorage.getItem('shojo-maker') || 'null'); if (saved) S = Object.assign(S, saved); } catch (e) {}
+if (!FONTS[S.font]) S.font = 'mincho';
+S.items = S.items || {};
+for (const [k] of ITEMS) S.items[k] = Object.assign(itemDef(k), S.items[k] || {});
 function save() { try { localStorage.setItem('shojo-maker', JSON.stringify(S)); } catch (e) {} }
 
 const $ = id => document.getElementById(id);
@@ -189,10 +234,11 @@ function frameSVG(fr, W, H) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${inner}</svg>`;
 }
 
-function buildSeg(el, items, key, after) {
-  el.innerHTML = items.map(([v, label, sub]) => `<button data-v="${v}" aria-pressed="${S[key] === v}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('');
-  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v; save(); buildSeg(el, items, key, after); after && after(); render(); };
+function buildSeg(el, items, get, set) {
+  el.innerHTML = items.map(([v, label, sub]) => `<button data-v="${v}" aria-pressed="${get() === v}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); save(); buildSeg(el, items, get, set); render(); };
 }
+const segS = (el, items, key, after) => buildSeg(el, items, () => S[key], v => { S[key] = v; after && after(); });
 function buildTabs() {
   const el = $('genreTabs');
   el.innerHTML = SHOJO_GENRES.map(([g, n]) => `<button data-g="${g}" aria-pressed="${S.genre === g}">${n}</button>`).join('');
@@ -206,7 +252,47 @@ function buildThumbs() {
   $('thumbs').onclick = e => { const b = e.target.closest('.thumb'); if (!b) return; S.frame = b.dataset.k; save(); buildThumbs(); render(); };
 }
 
+// ---- 文字の調整パネル ----
+const cur = () => S.items[S.cur];
+function buildAdjust() {
+  $('itemTabs').innerHTML = ITEMS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${S.cur === k}">${n}</button>`).join('');
+  const it = cur(), tate = S.dir === 'tate';
+  $('a_sizeOut').textContent = it.size + '%';
+  buildSeg($('alignSeg'), tate ? [['start', '上'], ['center', '中央'], ['end', '下']] : [['start', '左'], ['center', '中央'], ['end', '右']], () => cur().align, v => cur().align = v);
+  $('alignLabel').textContent = tate ? '寄せ（上下）' : '寄せ（左右）';
+  buildSeg($('lsSeg'), S.cur === 'title' ? LS : LS.slice(1), () => S.cur !== 'title' && cur().ls === 'auto' ? '0' : String(cur().ls), v => cur().ls = v);
+  $('a_font').innerHTML = `<option value="">全体と同じ</option>` + Object.entries(FONTS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('');
+  $('a_font').value = it.font || '';
+}
+function selectItem(k) { S.cur = k; save(); buildAdjust(); markSel(); }
+function markSel() { document.querySelectorAll('#content .it').forEach(e => e.classList.toggle('sel', e.dataset.k === S.cur)); }
+function bindAdjust() {
+  $('itemTabs').onclick = e => { const b = e.target.closest('button'); if (b) selectItem(b.dataset.k); };
+  $('a_font').onchange = () => { cur().font = $('a_font').value; save(); render(); };
+  $('t_autofit').checked = S.autofit;
+  $('t_autofit').onchange = () => { S.autofit = $('t_autofit').checked; save(); render(); };
+  document.querySelector('.panel').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const it = cur(), st = 8;
+    switch (b.dataset.act) {
+      case 'size+': it.size = Math.min(300, it.size + 10); break;
+      case 'size-': it.size = Math.max(30, it.size - 10); break;
+      case 'up': it.dy -= st; break;
+      case 'down': it.dy += st; break;
+      case 'left': it.dx -= st; break;
+      case 'right': it.dx += st; break;
+      case 'reset-pos': it.dx = 0; it.dy = 0; break;
+      case 'reset-item': S.items[S.cur] = itemDef(S.cur); break;
+      case 'reset-all': if (!confirm('文字の大きさ・寄せ・位置・字の間・文字の形を、全部もとにもどしますか？（入れた文字は消えません）')) return;
+        for (const [k] of ITEMS) S.items[k] = itemDef(k); break;
+      default: return;
+    }
+    save(); buildAdjust(); render();
+  });
+}
+
 const tcy = s => esc(s).replace(/[0-9０-９]+/g, m => m.length <= 2 ? `<span class="tcy">${m}</span>` : m.replace(/[0-9]/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)));
+let lastFit = 1;
 function render() {
   const { wmm, hmm, short, W, H } = dims();
   document.getElementById('pageStyle').textContent = `@page { size: ${wmm}mm ${hmm}mm; margin: 0; }`;
@@ -216,44 +302,54 @@ function render() {
   if (!Array.isArray(pad)) pad = [pad, pad, pad, pad];
   const tate = S.dir === 'tate';
   const fmt = tate ? tcy : esc;
-  const title = S.title.trim();
-  const n = Math.max(1, [...title].length);
-  const ls = n <= 2 ? 1 : n <= 3 ? .6 : n <= 5 ? .3 : .1;
-  const avail = tate ? H - pad[0] - pad[2] : W - pad[1] - pad[3];
-  const T = Math.min(160, avail * .9 / (n * (1 + ls) + ls));
   const paper = $('paper');
   paper.style.width = wmm + 'mm'; paper.style.height = hmm + 'mm';
-  const name = S.name.trim() ? `${fmt(S.name)}${S.hon ? `<span style="font-size:.8em;margin-inline-start:.6em">${esc(S.hon)}</span>` : ''}` : '';
-  paper.innerHTML = frameSVG(fr, W, H) +
-    `<div class="content${tate ? ' tate' : ''}" id="content" style="inset:${pad.map(v => v * u + 'mm').join(' ')};font-family:${esc(FONTS[S.font] || FONTS.mincho)};color:${esc(S.color)}">
-      <div class="title" style="font-size:${T * u}mm;letter-spacing:${ls}em;margin-inline-start:${ls}em;${tate ? 'margin-left' : 'margin-bottom'}:${30 * u}mm">${fmt(title)}</div>
-      <div class="who" id="who">${S.grade.trim() ? `<span class="grade">${fmt(S.grade)}</span>` : ''}<span class="name">${name}</span></div>
-      <div class="body" id="body">${fmt(S.body)}</div>
-      <div class="date" id="date">${fmt(S.date)}</div>
-      <div class="from" id="from">${fmt(S.from)}</div>
-    </div>`;
-  fit(u);
-  scalePreview();
-}
-// 文字がはみ出たら小さくする
-function fit(u) {
-  const c = $('content'); const tate = S.dir === 'tate';
-  let k = S.scale / 100;
-  const apply = () => {
-    const B = 64 * k;
-    $('who').style.fontSize = (B * .78) * u + 'mm';
-    $('who').querySelector('.name').style.fontSize = '1.6em';
-    $('who').style[tate ? 'marginLeft' : 'marginBottom'] = (B * .5) * u + 'mm';
-    $('body').style.fontSize = B * u + 'mm';
-    $('date').style.fontSize = B * .72 * u + 'mm';
-    $('date').style[tate ? 'marginLeft' : 'marginBottom'] = (B * .4) * u + 'mm';
-    $('from').style.fontSize = B * .78 * u + 'mm';
+  const text = {
+    title: S.title, grade: S.grade, date: S.date, from: S.from, body: S.body,
+    name: S.name
   };
-  const over = () => tate ? c.scrollWidth > c.clientWidth + 1 || [...c.children].some(ch => ch.scrollHeight > ch.clientHeight + 1)
-                         : c.scrollHeight > c.clientHeight + 1 || [...c.children].some(ch => ch.scrollWidth > ch.clientWidth + 1);
-  apply();
-  let guard = 0;
-  while (over() && k > .35 && guard++ < 40) { k *= .95; apply(); }
+  let html = '';
+  for (const [k] of ITEMS) {
+    const raw = text[k] || '';
+    if (!raw.trim()) continue;
+    let inner = fmt(raw.replace(/\s+$/, ''));
+    if (k === 'name' && S.hon) inner += `<span style="font-size:.8em;margin-inline-start:.6em">${esc(S.hon)}</span>`;
+    html += `<div class="it it-${k}" data-k="${k}">${inner}</div>`;
+  }
+  paper.innerHTML = frameSVG(fr, W, H) +
+    `<div class="content${tate ? ' tate' : ''}" id="content" style="inset:${pad.map(v => v * u + 'mm').join(' ')};font-family:${esc(FONTS[S.font][1])};color:${esc(S.color)}">${html}</div>`;
+  const avail = tate ? H - pad[0] - pad[2] : W - pad[1] - pad[3];
+  const c = $('content');
+  const apply = (k) => {
+    c.querySelectorAll('.it').forEach(el => {
+      const key = el.dataset.k, it = S.items[key];
+      let ls = it.ls === 'auto' ? 0 : +it.ls, size;
+      if (key === 'title') {
+        const n = Math.max(1, ...S.title.split('\n').map(l => [...l.trim()].length));
+        if (it.ls === 'auto') ls = n <= 2 ? 1 : n <= 3 ? .6 : n <= 5 ? .3 : .1;
+        size = Math.min(160, avail * .9 / (n * (1 + ls) + ls)) * it.size / 100;
+      } else size = BASE[key] * it.size / 100;
+      size *= k;
+      el.style.fontSize = size * u + 'mm';
+      el.style.lineHeight = LH[key];
+      el.style.letterSpacing = ls + 'em';
+      el.style.textAlign = it.align;
+      el.style[tate ? 'marginLeft' : 'marginBottom'] = GAP[key] * k * u + 'mm';
+      el.style.fontFamily = it.font && FONTS[it.font] ? FONTS[it.font][1] : '';
+      el.style.transform = it.dx || it.dy ? `translate(${it.dx * u}mm, ${it.dy * u}mm)` : '';
+      if (key === 'title' && it.align === 'center' && !tate) el.style.paddingInlineStart = ls + 'em'; else el.style.paddingInlineStart = '';
+      if (key === 'title' && it.align === 'center' && tate) el.style.paddingInlineStart = ls + 'em';
+    });
+  };
+  const over = () => tate
+    ? c.scrollWidth > c.clientWidth + 1 || [...c.children].some(ch => ch.scrollHeight > ch.clientHeight + 1)
+    : c.scrollHeight > c.clientHeight + 1 || [...c.children].some(ch => ch.scrollWidth > ch.clientWidth + 1);
+  let k = 1; apply(k);
+  if (S.autofit) { let g = 0; while (over() && k > .3 && g++ < 50) { k *= .96; apply(k); } }
+  lastFit = k;
+  c.onclick = e => { const el = e.target.closest('.it'); if (el) { selectItem(el.dataset.k); if (window.innerWidth <= 820) $('adjustStep').scrollIntoView({ behavior: 'smooth' }); } };
+  markSel();
+  scalePreview();
 }
 function scalePreview() {
   const pv = $('preview'), paper = $('paper'), stage = $('stage');
@@ -267,17 +363,20 @@ function scalePreview() {
 }
 
 function bindText() {
-  const map = { t_title: 'title', t_grade: 'grade', t_name: 'name', t_hon: 'hon', t_body: 'body', t_date: 'date', t_from: 'from', t_font: 'font', t_color: 'color', t_scale: 'scale' };
+  $('t_font').innerHTML = Object.entries(FONTS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('');
+  const map = { t_title: 'title', t_grade: 'grade', t_name: 'name', t_hon: 'hon', t_body: 'body', t_date: 'date', t_from: 'from', t_font: 'font', t_color: 'color' };
   for (const id in map) {
     const el = $(id); el.value = S[map[id]];
-    el.addEventListener('input', () => { S[map[id]] = id === 't_scale' ? +el.value : el.value; save(); render(); });
+    const grow = () => { if (el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
+    el.addEventListener('input', () => { S[map[id]] = el.value; save(); grow(); render(); });
+    requestAnimationFrame(grow);
   }
 }
 
-buildSeg($('sizeSeg'), SIZES.map(s => [s[0], s[0], `${s[1]}×${s[2]}`]), 'size', buildThumbs);
-buildSeg($('oriSeg'), [['tate', '縦向き'], ['yoko', '横向き']], 'ori', buildThumbs);
-buildSeg($('dirSeg'), [['yoko', '横書き'], ['tate', '縦書き']], 'dir');
-buildTabs(); buildThumbs(); bindText(); render();
+segS($('sizeSeg'), SIZES.map(s => [s[0], s[0], `${s[1]}×${s[2]}`]), 'size', buildThumbs);
+segS($('oriSeg'), [['tate', '縦向き'], ['yoko', '横向き']], 'ori', buildThumbs);
+segS($('dirSeg'), [['yoko', '横書き'], ['tate', '縦書き']], 'dir', () => setTimeout(buildAdjust));
+buildTabs(); buildThumbs(); bindText(); bindAdjust(); buildAdjust(); render();
 window.addEventListener('resize', scalePreview);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
 $('printBtn').onclick = () => { render(); window.print(); };
