@@ -98,6 +98,27 @@
   .chk { display: inline-flex; align-items: center; gap: 6px; font-weight: bold; margin-right: 8px; }
   .chk input { width: 20px; height: 20px; }
   .lineRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .panelBar {
+    position: sticky; top: 0; z-index: 2; background: var(--panel);
+    margin: 0 -14px; padding: 10px 14px; border-bottom: 2px solid var(--accent);
+    border-radius: 10px 10px 0 0;
+  }
+  .pbLbl { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .pbTabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pbTab {
+    position: relative; padding: 7px 12px; font-size: 15px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  }
+  .pbTab[aria-selected="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: bold; }
+  .pbTab .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e08a2c; margin-left: 5px; vertical-align: middle; }
+  .pbNote { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .pbReset { margin-top: 6px; padding: 6px 10px; font-size: 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel); color: var(--accent); cursor: pointer; }
+  .pbTab:focus-visible, .pbReset:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .diffTag { display: none; font-size: 11px; font-weight: bold; color: #fff; background: #e08a2c; border-radius: 6px; padding: 1px 6px; flex: 0 0 auto; }
+  .step.diff .diffTag { display: inline-block; }
+  .sheet .sel { position: absolute; border: 0.8mm solid #e08a2c; pointer-events: none; }
+  .sheet svg { cursor: pointer; }
+  @media print { .sheet .sel { display: none; } }
   .settings h2 {
     font-size: 16px;
     margin: 14px 0 6px;
@@ -168,8 +189,14 @@
 
 <div class="wrap">
   <form class="settings" id="f" onsubmit="return false">
+    <div class="panelBar" id="panelBar" hidden>
+      <div class="pbLbl">どれを設定しますか</div>
+      <div class="pbTabs" id="pbTabs" role="tablist"></div>
+      <div class="pbNote" id="pbNote"></div>
+      <button type="button" class="pbReset" id="pbReset" hidden>①と同じにもどす</button>
+    </div>
     <details class="step" open>
-      <summary><span class="stepNo">1</span><span class="stepTtl">紙の使い方</span><span class="stepSum" id="sum1"></span></summary>
+      <summary><span class="stepNo">1</span><span class="stepTtl">紙の使い方</span><span class="diffTag">別</span><span class="stepSum" id="sum1"></span></summary>
       <div class="stepBody">
     <div class="row choices">
       <label><input type="radio" name="paper" value="B5" checked>B5</label>
@@ -180,11 +207,18 @@
       <label><input type="radio" name="layout" value="tate4">縦に4つ</label>
       <label><input type="radio" name="layout" value="tate1">縦に1つ（大きく）</label>
     </div>
+    <div class="row" id="multiRow">
+      <span class="lbl">中身</span>
+      <div class="choices">
+        <label><input type="radio" name="multi" value="same" checked>全部同じ</label>
+        <label><input type="radio" name="multi" value="each">1つずつ変える</label>
+      </div>
+    </div>
       <button type="button" class="nextBtn">次へ（名前の欄）</button>
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">2</span><span class="stepTtl">名前の欄</span><span class="stepSum" id="sum2"></span></summary>
+      <summary><span class="stepNo">2</span><span class="stepTtl">名前の欄</span><span class="diffTag">別</span><span class="stepSum" id="sum2"></span></summary>
       <div class="stepBody">
     <div class="row choices">
       <label><input type="radio" name="nameMode" value="full" checked>組・番・名前</label>
@@ -195,7 +229,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">3</span><span class="stepTtl">グラフの題名</span><span class="stepSum" id="sum3"></span></summary>
+      <summary><span class="stepNo">3</span><span class="stepTtl">グラフの題名</span><span class="diffTag">別</span><span class="stepSum" id="sum3"></span></summary>
       <div class="stepBody">
     <div class="row choices">
       <label><input type="radio" name="titleMode" value="text" checked>入力する</label>
@@ -209,7 +243,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">4</span><span class="stepTtl">表</span><span class="stepSum" id="sum4"></span></summary>
+      <summary><span class="stepNo">4</span><span class="stepTtl">表</span><span class="diffTag">別</span><span class="stepSum" id="sum4"></span></summary>
       <div class="stepBody">
     <div class="row choices">
       <label><input type="radio" name="tableMode" value="off" checked>入れない</label>
@@ -235,7 +269,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">5</span><span class="stepTtl">マスの数</span><span class="stepSum" id="sum5"></span></summary>
+      <summary><span class="stepNo">5</span><span class="stepTtl">マスの数</span><span class="diffTag">別</span><span class="stepSum" id="sum5"></span></summary>
       <div class="stepBody">
     <div class="row inline">
       横 <input type="number" id="nx" min="1" max="100" value="30"> マス
@@ -253,7 +287,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">6</span><span class="stepTtl">よこ軸（x）</span><span class="stepSum" id="sum6"></span></summary>
+      <summary><span class="stepNo">6</span><span class="stepTtl">よこ軸（x）</span><span class="diffTag">別</span><span class="stepSum" id="sum6"></span></summary>
       <div class="stepBody">
     <div class="row">
       <span class="lbl">数字</span>
@@ -290,7 +324,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">7</span><span class="stepTtl">たて軸（y）</span><span class="stepSum" id="sum7"></span></summary>
+      <summary><span class="stepNo">7</span><span class="stepTtl">たて軸（y）</span><span class="diffTag">別</span><span class="stepSum" id="sum7"></span></summary>
       <div class="stepBody">
     <div class="row">
       <span class="lbl">数字</span>
@@ -327,7 +361,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">8</span><span class="stepTtl">直線</span><span class="stepSum" id="sum8"></span></summary>
+      <summary><span class="stepNo">8</span><span class="stepTtl">直線</span><span class="diffTag">別</span><span class="stepSum" id="sum8"></span></summary>
       <div class="stepBody">
     <p class="note" style="margin-top:0">0と、入力した点を通る直線を、マス目のはしまで引きます。</p>
     <div class="row lineRow"><label class="chk"><input type="checkbox" id="l1On"> 直線Ⓐ</label>
@@ -348,7 +382,7 @@
       </div>
     </details>
     <details class="step">
-      <summary><span class="stepNo">9</span><span class="stepTtl">保存・印刷</span><span class="stepSum" id="sum9"></span></summary>
+      <summary><span class="stepNo">9</span><span class="stepTtl">保存・印刷</span><span class="diffTag">別</span><span class="stepSum" id="sum9"></span></summary>
       <div class="stepBody">
     <button type="button" class="btn" id="printBtn">印刷する</button>
     <button type="button" class="btn sub2" id="pngBtn">画像で保存</button>
@@ -398,10 +432,15 @@
   }
   var LAY = makeLayout("B5", "yoko2");
   var PW = LAY.pw, PH = LAY.ph;   // 1つ分を描くときの大きさ（kで割った値）
-  var lastInner = "";
+  var lastInners = [];
+  // 中身を1つずつ変えるときの記録。base は①（全部の元）、over[i] はそのほかで変えたところだけ
+  var GLOBAL_KEYS = { paper: 1, layout: 1, multi: 1 };
+  var state = { base: {}, over: [{}, {}, {}, {}], sel: 0 };
+  var NAMES = { 2: ["左", "右"], 4: ["左上", "右上", "左下", "右下"] };
+  var MARK = ["①", "②", "③", "④"];
   var C_MINOR = "#a9cbea", C_MAJOR = "#4f8fcf", C_AXIS = "#2a6aad";
   var f = document.getElementById("f");
-  var STORE = "hirei-grid-settings-v1";
+  var STORE = "hirei-grid-settings-v1", STORE2 = "hirei-grid-settings-v2";
   var FONT = "'UD デジタル 教科書体 NK-R', 'UD Digi Kyokasho NK-R', 'BIZ UDPGothic', Meiryo, 'Hiragino Sans', sans-serif";
 
   function radio(name) {
@@ -765,8 +804,74 @@
     return o.join("");
   }
 
+  function inputKey(el) { return el.type === "radio" ? el.name : el.id; }
+  function getVals() {
+    var v = {};
+    f.querySelectorAll("input").forEach(function (el) {
+      if (el.type === "radio") { if (el.checked) v[el.name] = el.value; }
+      else if (el.type === "checkbox") v[el.id] = el.checked;
+      else if (el.id) v[el.id] = el.value;
+    });
+    return v;
+  }
+  function setVals(v) {
+    f.querySelectorAll("input").forEach(function (el) {
+      var k = inputKey(el);
+      if (!(k in v)) return;
+      if (el.type === "radio") el.checked = (v[k] === el.value);
+      else if (el.type === "checkbox") el.checked = !!v[k];
+      else el.value = v[k];
+    });
+  }
+  function isMulti() { return state.base.multi === "each"; }
+  function effective(i) {
+    var v = {}, k;
+    for (k in state.base) v[k] = state.base[k];
+    if (i > 0 && isMulti()) for (k in state.over[i]) if (!GLOBAL_KEYS[k]) v[k] = state.over[i][k];
+    return v;
+  }
+  function hasOver(i) { for (var k in state.over[i]) if (!GLOBAL_KEYS[k]) return true; return false; }
+  // 入力が変わったとき：選んでいるものに記録する
+  function onEdit(e) {
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    var cur = getVals(), k = inputKey(el);
+    var keys = el.type === "radio" ? [k] : [k];
+    keys.forEach(function (key) {
+      if (GLOBAL_KEYS[key] || state.sel === 0 || !isMulti()) {
+        state.base[key] = cur[key];
+      } else {
+        if (cur[key] === state.base[key]) delete state.over[state.sel][key];
+        else state.over[state.sel][key] = cur[key];
+      }
+    });
+    render();
+  }
+  function selectPanel(i) {
+    state.sel = i;
+    setVals(effective(i));
+    render();
+  }
+
   function render() {
+    // 全部に共通の設定（紙の使い方）から、いくつ並ぶかを決める
+    var b0 = state.base;
+    LAY = makeLayout(b0.paper === "A4" ? "A4" : "B5", ["tate4", "tate1"].indexOf(b0.layout) >= 0 ? b0.layout : "yoko2");
+    PW = r2(LAY.pw / LAY.k); PH = r2(LAY.ph / LAY.k);
+    var n = LAY.pos.length, multi = isMulti() && n > 1;
+    if (!multi || state.sel >= n) state.sel = 0;
+    document.getElementById("multiRow").hidden = n < 2;
+
+    // 1つずつ設定を作って図をかく
+    lastInners = [];
+    for (var i = 0; i < n; i++) {
+      if (!multi && i > 0) { lastInners.push(lastInners[0]); continue; }
+      setVals(effective(i));
+      lastInners.push(build(read()));
+    }
+    setVals(effective(state.sel));
     var s = read();
+
     document.getElementById("titleTextRow").classList.toggle("hidden", s.titleMode !== "text");
     document.getElementById("xNumOpts").classList.toggle("hidden", s.xNumMode === "none");
     document.getElementById("yNumOpts").classList.toggle("hidden", s.yNumMode === "none");
@@ -783,14 +888,16 @@
     }
     document.getElementById("lineWarn").hidden = !((s.xBreak || s.yBreak) && s.lines.some(function (L) { return L.on; }));
     summaries(s);
-    LAY = makeLayout(s.paper, s.layout);
-    PW = r2(LAY.pw / LAY.k); PH = r2(LAY.ph / LAY.k);
-    lastInner = build(s);
+    panelBar(n, multi);
     var sh = document.getElementById("sheet"), html = "";
     sh.style.width = LAY.w + "mm"; sh.style.height = LAY.h + "mm";
-    LAY.pos.forEach(function (q) {
-      html += '<svg xmlns="http://www.w3.org/2000/svg" class="gfont" font-family="' + FONT + '" style="left:' + q[0] + 'mm;top:' + q[1] + 'mm" width="' + LAY.pw + 'mm" height="' + LAY.ph + 'mm" viewBox="0 0 ' + PW + ' ' + PH + '" fill="#1d2733">' + lastInner + '</svg>';
+    LAY.pos.forEach(function (q, i) {
+      html += '<svg xmlns="http://www.w3.org/2000/svg" class="gfont" data-i="' + i + '" font-family="' + FONT + '" style="left:' + q[0] + 'mm;top:' + q[1] + 'mm" width="' + LAY.pw + 'mm" height="' + LAY.ph + 'mm" viewBox="0 0 ' + PW + ' ' + PH + '" fill="#1d2733">' + lastInners[i] + '</svg>';
     });
+    if (multi) {
+      var q = LAY.pos[state.sel];
+      html += '<div class="sel" style="left:' + q[0] + 'mm;top:' + q[1] + 'mm;width:' + LAY.pw + 'mm;height:' + LAY.ph + 'mm"></div>';
+    }
     LAY.cuts.forEach(function (c) {
       html += c[0] === "v"
         ? '<div class="cut" style="left:' + c[1] + 'mm;top:0;height:' + LAY.h + 'mm;border-left-width:0.3mm"></div>'
@@ -807,6 +914,46 @@
     save();
   }
 
+  function panelBar(n, multi) {
+    var bar = document.getElementById("panelBar");
+    bar.hidden = !multi;
+    document.querySelectorAll(".step").forEach(function (d) { d.classList.remove("diff"); });
+    if (!multi) return;
+    var h = "";
+    for (var i = 0; i < n; i++) {
+      h += '<button type="button" class="pbTab" role="tab" data-i="' + i + '" aria-selected="' + (i === state.sel) + '">' +
+        MARK[i] + " " + NAMES[n][i] + (i > 0 && hasOver(i) ? '<span class="dot" title="①と変えたところがあります"></span>' : "") + '</button>';
+    }
+    document.getElementById("pbTabs").innerHTML = h;
+    var note = state.sel === 0
+      ? "①で変えたことは、ほかでまだ変えていないところにも入ります。"
+      : MARK[state.sel] + "で変えたことは、" + MARK[state.sel] + "だけに入ります。「別」の印は①とちがう項目です。";
+    document.getElementById("pbNote").textContent = note;
+    var rs = document.getElementById("pbReset");
+    rs.hidden = !(state.sel > 0 && hasOver(state.sel));
+    rs.textContent = MARK[state.sel] + "を①と同じにもどす";
+    if (state.sel > 0) {
+      var ov = state.over[state.sel];
+      document.querySelectorAll(".step").forEach(function (d) {
+        var diff = false;
+        d.querySelectorAll("input").forEach(function (el) { var k = inputKey(el); if (k in ov && !GLOBAL_KEYS[k]) diff = true; });
+        d.classList.toggle("diff", diff);
+      });
+    }
+  }
+  document.getElementById("pbTabs").addEventListener("click", function (e) {
+    var t = e.target.closest(".pbTab");
+    if (t) selectPanel(parseInt(t.getAttribute("data-i"), 10));
+  });
+  document.getElementById("pbReset").addEventListener("click", function () {
+    state.over[state.sel] = {};
+    selectPanel(state.sel);
+  });
+  document.getElementById("sheet").addEventListener("click", function (e) {
+    var sv = e.target.closest("svg[data-i]");
+    if (sv && isMulti()) selectPanel(parseInt(sv.getAttribute("data-i"), 10));
+  });
+
   function fit() {
     var pa = document.getElementById("pa"), sc = document.getElementById("scaler"), sh = document.getElementById("sheet");
     sc.style.transform = "none";
@@ -817,26 +964,22 @@
   }
 
   function save() {
-    try {
-      var data = {};
-      f.querySelectorAll("input").forEach(function (el) {
-        if (el.type === "radio") { if (el.checked) data[el.name] = el.value; }
-        else if (el.type === "checkbox") data[el.id] = el.checked;
-        else data[el.id] = el.value;
-      });
-      localStorage.setItem(STORE, JSON.stringify(data));
-    } catch (e) {}
+    try { localStorage.setItem(STORE2, JSON.stringify(state)); } catch (e) {}
   }
   function load() {
-    try {
-      var data = JSON.parse(localStorage.getItem(STORE) || "null");
-      if (!data) return;
-      f.querySelectorAll("input").forEach(function (el) {
-        if (el.type === "radio") { if (data[el.name] != null) el.checked = (data[el.name] === el.value); }
-        else if (el.type === "checkbox") { if (data[el.id] != null) el.checked = !!data[el.id]; }
-        else if (data[el.id] != null) el.value = data[el.id];
-      });
-    } catch (e) {}
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(STORE2) || "null"); } catch (e) {}
+    if (d && d.base) {
+      state.base = d.base; state.over = (d.over || []).concat([{}, {}, {}, {}]).slice(0, 4); state.sel = d.sel || 0;
+      setVals(state.base);
+    } else {
+      try {
+        var old = JSON.parse(localStorage.getItem(STORE) || "null");
+        if (old) setVals(old);
+      } catch (e) {}
+    }
+    var v = getVals();
+    for (var k in v) if (!(k in state.base)) state.base[k] = v[k];
   }
 
   // ---- PDFで保存 ----
@@ -852,8 +995,8 @@
   function sheetSvg() {
     var o = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (LAY.w * PX) + '" height="' + (LAY.h * PX) + '" viewBox="0 0 ' + LAY.w + ' ' + LAY.h + '" font-family="' + FONT + '">' +
       '<rect width="' + LAY.w + '" height="' + LAY.h + '" fill="#ffffff"/>';
-    LAY.pos.forEach(function (q) {
-      o += '<svg x="' + q[0] + '" y="' + q[1] + '" width="' + LAY.pw + '" height="' + LAY.ph + '" viewBox="0 0 ' + PW + ' ' + PH + '" fill="#1d2733">' + lastInner + '</svg>';
+    LAY.pos.forEach(function (q, i) {
+      o += '<svg x="' + q[0] + '" y="' + q[1] + '" width="' + LAY.pw + '" height="' + LAY.ph + '" viewBox="0 0 ' + PW + ' ' + PH + '" fill="#1d2733">' + lastInners[i] + '</svg>';
     });
     LAY.cuts.forEach(function (c) {
       o += c[0] === "v"
@@ -971,8 +1114,8 @@
 
 
   load();
-  f.addEventListener("input", render);
-  f.addEventListener("change", render);
+  f.addEventListener("input", onEdit);
+  f.addEventListener("change", onEdit);
   window.addEventListener("resize", fit);
   render();
 })();
