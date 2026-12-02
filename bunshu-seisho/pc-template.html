@@ -80,6 +80,10 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 .status.ng{background:var(--warn-soft);color:var(--warn)}
 .status div+div{margin-top:3px}
 .hint{font-size:13px;color:var(--ink-soft);margin:4px 0 0}
+.modesw{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.modesw label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;font-size:14px}
+.modesw label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.modesw input{accent-color:var(--accent)}
 .prevhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .prevhead b{font-size:15px}
 .prevhead span{font-size:13px;color:var(--ink-soft)}
@@ -167,7 +171,11 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
     </section>
 
     <section class="col" aria-label="印刷用の原稿">
-      <div class="prevhead"><b>印刷用の原稿（クリックするとその行を直せます）</b><span>B5横・点線が20.8cm×14.8cm</span></div>
+      <div class="modesw" role="radiogroup" aria-label="印刷の種類">
+        <label><input type="radio" name="mode" value="bunshu" checked> 文集用（点線あり）</label>
+        <label><input type="radio" name="mode" value="parent"> 保護者確認用（点線なし・余白狭い）</label>
+      </div>
+      <div class="prevhead"><b>印刷用の原稿（クリックするとその行を直せます）</b><span id="modeinfo">B5横・点線が20.8cm×14.8cm</span></div>
       <div class="paper" id="paper">
         <canvas id="prev"></canvas>
         <textarea id="ov" hidden spellcheck="false" aria-label="この行を直す"></textarea>
@@ -238,6 +246,14 @@ var MX = (W - AW) / 2, MY = (H - AH) / 2;
 var ROWS = 23, COLS = 28;
 var CELL = AH / ROWS, PITCH = AW / COLS, GAP = PITCH - CELL;
 var FS = CELL * 0.8;
+/* 印刷の種類：文集用（真ん中に20.8×14.8cm・点線あり）／保護者確認用（点線なし・余白狭い1.27cm） */
+var MODE = "bunshu";
+function setGeom(m){
+  MODE = m;
+  if (m === "parent"){ MX = MY = 12.7 * MM; AW = W - MX * 2; AH = H - MY * 2; }
+  else { AW = 208 * MM; AH = 148 * MM; MX = (W - AW) / 2; MY = (H - AH) / 2; }
+  CELL = AH / ROWS; PITCH = AW / COLS; GAP = PITCH - CELL; FS = CELL * 0.8;
+}
 var BODY_COLS = COLS - 2;
 var TITLE_START = 3;                                     // 題名は上から3マス空け
 
@@ -423,9 +439,11 @@ function render(canvas, scale, L){
   ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, H);
   var sx = 1 + (S.sx || 0) / 100, sy = 1 + (S.sy || 0) / 100;
   ctx.translate(W / 2, H / 2); ctx.scale(sx, sy); ctx.translate(-W / 2, -H / 2);
-  ctx.save();                                                   // 切り取り線
-  ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
-  ctx.setLineDash([2 * MM, 1.5 * MM]); ctx.strokeRect(MX, MY, AW, AH); ctx.restore();
+  if (MODE === "bunshu"){                                       // 切り取り線（文集用だけ）
+    ctx.save();
+    ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
+    ctx.setLineDash([2 * MM, 1.5 * MM]); ctx.strokeRect(MX, MY, AW, AH); ctx.restore();
+  }
   ctx.fillStyle = "#111111";
   function put(c, r, cell){
     if (c >= COLS || r >= ROWS || r < 0) return;
@@ -832,6 +850,16 @@ ov.addEventListener("blur", function(){ setTimeout(function(){ if (document.acti
 window.addEventListener("resize", function(){ closeOv(true); schedule(); });
 
 /* ===== PDF ===== */
+function modeLabel(){ return MODE === "parent" ? "保護者確認用" : "文集用"; }
+function refreshMode(){
+  $("pdfone").textContent = "この人だけPDF（" + modeLabel() + "）";
+  $("pdfall").textContent = "全員分をPDFにする（" + modeLabel() + "）";
+  $("modeinfo").textContent = MODE === "parent" ? "B5横・点線なし・余白1.27cm" : "B5横・点線が20.8cm×14.8cm";
+}
+Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function(r){
+  r.addEventListener("change", function(){ if (!this.checked) return; closeOv(true); setGeom(this.value); boxCache = {}; slantCache = {}; refreshMode(); schedule(0); });
+});
+refreshMode();
 function makePdf(list, name){
   if (!window.jspdf){ ask("PDFを作れません", "PDFを作るしくみが読みこめませんでした。ページを開き直してください。", null, "わかった"); return; }
   var bad = list.filter(function(s){ return !check(layoutStudent(s)).ok; });
@@ -860,8 +888,8 @@ function makePdf(list, name){
     ask("このままPDFにしますか？", "次の人は、はみ出しや入れわすれがあります。はみ出した部分は印刷されません。\n\n" + bad.map(function(s){ return (s.no ? s.no + "番 " : "") + stLabel(s); }).join("\n"), go, "このまま作る");
   } else go();
 }
-$("pdfall").addEventListener("click", function(){ closeOv(true); makePdf(students.slice(), "文集_全員分_" + today() + ".pdf"); });
-$("pdfone").addEventListener("click", function(){ closeOv(true); var s = students[cur]; if (s) makePdf([s], "文集_" + ((s.no ? s.no + "番_" : "") + s.name).replace(/[\\\/:*?"<>|\s]/g, "") + ".pdf"); });
+$("pdfall").addEventListener("click", function(){ closeOv(true); makePdf(students.slice(), (MODE === "parent" ? "保護者確認用" : "文集") + "_全員分_" + today() + ".pdf"); });
+$("pdfone").addEventListener("click", function(){ closeOv(true); var s = students[cur]; if (s) makePdf([s], (MODE === "parent" ? "保護者確認用_" : "文集_") + ((s.no ? s.no + "番_" : "") + s.name).replace(/[\\\/:*?"<>|\s]/g, "") + ".pdf"); });
 
 /* ===== はじめに ===== */
 try {
