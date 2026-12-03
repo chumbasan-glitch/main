@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">
+<style id="embedfont">/*FONTEMBED*/</style>
 <style>
 /* 3列：名簿｜入力｜印刷用の原稿。原稿がいちばん広い */
 :root{
@@ -561,15 +562,19 @@ function injectJsd(){
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   });
 }
+/* HTML版：Klee Oneをファイルの中に入れてあるときは、それを使う（インターネットがいらない） */
+var EMBED = (function(){ var e = document.getElementById("embedfont"); return !!e && e.textContent.indexOf("@font-face") >= 0; })();
 function ensureSource(){
   if (fontSrcP) return fontSrcP;
-  fontSrcP = loadCheck('"Klee One"').then(function(ok){
-    if (ok) return "google";
+  var first = EMBED ? loadCheck('"KleeEmbed"').then(function(ok){ return ok ? "embed" : null; }) : Promise.resolve(null);
+  fontSrcP = first.then(function(e){ return e || loadCheck('"Klee One"').then(function(ok){ return ok ? "google" : null; }); }).then(function(ok){
+    if (ok) return ok;
     return injectJsd().then(function(){ return loadCheck('"KleeOneB"'); }).then(function(ok2){ return ok2 ? "jsd" : "none"; }, function(){ return "none"; });
   }).then(function(src){
     fontSrc = src;
     var w = $("fontwarn");
-    if (src === "jsd"){ FONTS.klee.family = '"KleeOneB"'; w.hidden = true; }
+    if (src === "embed"){ FONTS.klee.family = '"KleeEmbed"'; w.hidden = true; }
+    else if (src === "jsd"){ FONTS.klee.family = '"KleeOneB"'; w.hidden = true; }
     else if (src === "google") w.hidden = true;
     else {
       var ud = UD_NAMES.filter(hasLocalFont);
