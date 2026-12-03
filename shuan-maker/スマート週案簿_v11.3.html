@@ -428,7 +428,7 @@ const FONTS = {
   udnkb:  {name: "UD デジタル 教科書体 NK-B",  css: '"UD デジタル 教科書体 NK-B","UD Digi Kyokasho NK-B"'},
 };
 function applyFont() { const f = FONTS[D.cls.font] || FONTS.msui; document.documentElement.style.setProperty("--font", f.css + ',"Meiryo","Yu Gothic UI",sans-serif'); }
-const VERSION = "v11.2";
+const VERSION = "v11.3";
 const SHEET_LOCK = false;   // true：週案シートを選べない（今年度用。いつも「これまでのシート」）
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -1556,7 +1556,7 @@ function weekTitle(mon) {
 }
 function unitFields(x, cls) {
   const crs = hasCourse(x.s) && x.unit ? `<div class="crs">${COURSES.map(c => `<button class="${courseOf(x) === c ? "on" : ""}" data-c="${c}" title="${esc(x.unit)}のコース（この単元のコマすべてに入ります）">${c}</button>`).join("")}</div>` : "";
-  return `<div class="uf"><input type="text" class="un${cls}" list="ul-${esc(x.s)}" value="${esc(x.unit || "")}" placeholder="単元" title="単元名（一覧から選ぶか、打ち込む）"><input type="text" class="no${cls}" value="${esc(x.no || "")}" placeholder="時" title="何時間目か（例：2　2時間分なら 2-3）"></div>${crs}`;
+  return `<div class="uf"><input type="text" class="un${cls}" list="ul-${esc(x.s)}" value="${esc(x.unit || "")}" placeholder="単元" title="単元名（一覧から選ぶか、打ち込む）。消すときは一覧の「なし」を選ぶか、空のまま Delete キー"><input type="text" class="no${cls}" value="${esc(x.no || "")}" placeholder="時" title="何時間目か（例：2　2時間分なら 2-3）"></div>${crs}`;
 }
 // 行事予定が入ったコマ：①行事確定（ふつうのコマにする） ②行事予定の変更（日時・削除。変えるとこのコマは時間割にもどる）
 function evSlotHtml(d, i, x) {
@@ -1644,7 +1644,7 @@ function renderWeek() {
     <span class="caution">⚠ 自動で入れた内容です。必ず先生ご自身で確認してから印刷してください。</span>
   </div>
   <div class="weeklayout"><div>
-  ${Object.keys(D.units).map(k => `<datalist id="ul-${esc(k)}">${(D.units[k] || []).map(u => `<option value="${esc(u.name)}">`).join("")}<option value="なし"></datalist>`).join("")}
+  ${[...new Set([...Object.keys(D.units), ...D.school.subjects.map(s => s.name)])].map(k => `<datalist id="ul-${esc(k)}">${(D.units[k] || []).map(u => `<option value="${esc(u.name)}">`).join("")}<option value="なし"></datalist>`).join("")}
   <datalist id="asaList">${gradeSubjects().map(x => `<option value="${esc(x.name)}">`).join("")}${(D.school.asaEvents || []).map(n => `<option value="${esc(n)}">`).join("")}<option value="なし"></datalist>
   <datalist id="subjList">${gradeSubjects().map(x => `<option value="${esc(x.name)}">`).join("")}<option value="なし"></datalist>
   <div class="gridwrap"><table class="wk"><colgroup><col style="width:44px">${days.map(() => "<col>").join("")}</colgroup><thead><tr><th class="lab"></th>`;
@@ -1821,11 +1821,11 @@ function bindWeek(el, mon) {
       const orig = un.value;
       un.addEventListener("focus", () => { un.placeholder = un.value || "単元"; un.value = ""; });
       un.addEventListener("blur", () => { if (un.value === "") un.value = orig; });
-      un.addEventListener("keydown", e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter") un.blur(); });
+      un.addEventListener("keydown", e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter") un.blur(); if (e.key === "Delete" && un.value === "" && orig) { un.value = "なし"; un.blur(); un.dispatchEvent(new Event("change")); } });   // 空のまま Delete で消す
       un.onchange = () => {
         const x = get(); const v = un.value.trim();
         if (v === "" || v === orig) return;
-        if (v === "なし") { delete x.unit; delete x.no; delete x.t; changed(); return; }
+        if (v === "なし") { delete x.unit; delete x.no; x.t = ""; changed(); return; }   // 消したコマは、「前週の単元の続きを入れる」でまた入らないように内容を空のまま決めておく
         if (v !== x.unit) { x.unit = v; x.no = String(nextNo(x.s, v, d, i, k)); }
         delete x.t; changed();
       };

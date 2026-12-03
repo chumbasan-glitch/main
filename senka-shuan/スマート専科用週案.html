@@ -375,7 +375,7 @@ const FONTS = {
   udnkb:  {name: "UD デジタル 教科書体 NK-B",  css: '"UD デジタル 教科書体 NK-B","UD Digi Kyokasho NK-B"'},
 };
 function applyFont() { const f = FONTS[D.me.font] || FONTS.msui; document.documentElement.style.setProperty("--font", f.css + ',"Meiryo","Yu Gothic UI",sans-serif'); }
-const VERSION = "v2.6";
+const VERSION = "v2.7";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1097,7 +1097,7 @@ function slotHtml(d, i, x) {
   const over = un && parseNos(x.no).some(n => n > lessonCount(un));
   return `<div class="slot" draggable="true" data-d="${d}" data-i="${i}" style="--c:${col};--cbg:${cl ? col + "55" : "#fff"}">
     <div class="sh"><span class="grip" title="ドラッグして別のコマと入れかえ">⋮⋮</span><input type="text" class="subj" list="clsList" value="${esc(labelOf(x.s))}" placeholder="―">${cl ? `<input type="text" class="hr" value="${esc(x.h || "")}" placeholder="1" title="このコマの時数（1/2など）。空欄は1時間">` : ""}</div>
-    ${cl ? `<div class="uf"><input type="text" class="un" list="${planListId(cl)}" value="${esc(x.unit || "")}" placeholder="単元" title="単元名（一覧から選ぶか、打ち込む）"><input type="text" class="no" value="${esc(x.no || "")}" placeholder="時" title="何時間目か（例：2　2時間分なら 2-3）"></div>${over ? `<span class="done">この単元の時数（${lessonCount(un)}時間）をこえています</span>` : ""}` : ""}
+    ${cl ? `<div class="uf"><input type="text" class="un" list="${planListId(cl)}" value="${esc(x.unit || "")}" placeholder="単元" title="単元名（一覧から選ぶか、打ち込む）。消すときは一覧の「なし」を選ぶか、空のまま Delete キー"><input type="text" class="no" value="${esc(x.no || "")}" placeholder="時" title="何時間目か（例：2　2時間分なら 2-3）"></div>${over ? `<span class="done">この単元の時数（${lessonCount(un)}時間）をこえています</span>` : ""}` : ""}
     <div class="tw"><textarea class="ct${manual ? "" : " auto"}" placeholder="${cl ? "学習内容・めあて" : "内容"}">
 ${esc(val)}</textarea>${manual && inf.auto ? '<button class="rv" title="単元計画の内容にもどす">↺</button>' : ""}</div>
   </div>`;
@@ -1333,11 +1333,11 @@ function bindWeek(el, mon) {
       const orig = un.value;
       un.addEventListener("focus", () => { un.placeholder = un.value || "単元"; un.value = ""; });
       un.addEventListener("blur", () => { if (un.value === "") un.value = orig; });
-      un.addEventListener("keydown", e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter") un.blur(); });
+      un.addEventListener("keydown", e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter") un.blur(); if (e.key === "Delete" && un.value === "" && orig) { un.value = "なし"; un.blur(); un.dispatchEvent(new Event("change")); } });   // 空のまま Delete で消す
       un.onchange = () => {
         const x = ensureSlots(d)[i]; const v = un.value.trim();
         if (v === "" || v === orig) return;
-        if (v === "なし") { delete x.unit; delete x.no; delete x.t; changed(); return; }
+        if (v === "なし") { delete x.unit; delete x.no; x.t = ""; changed(); return; }   // 消したコマは、「前週の単元の続きを入れる」でまた入らないように内容を空のまま決めておく
         if (v !== x.unit) { x.unit = v; x.no = String(nextNo(x.s, v, d, i)); }   // 選んだ単元の、このクラスでの続きの番号
         delete x.t; changed();
       };
