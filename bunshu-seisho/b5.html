@@ -117,6 +117,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
           <label><input type="checkbox" id="kaiwa" checked> 「　」で始まる段落は空けない</label>
         </div>
         <div class="calib">
+          <p class="tlabel2">保存する画像の形</p>
+          <div class="checks">
+            <label><input type="radio" name="mode" id="mBunshu" value="bunshu" checked> 文集用（真ん中に20.8×14.8cm・点線あり）</label>
+            <label><input type="radio" name="mode" id="mParent" value="parent"> 保護者確認用（点線なし・余白狭い）</label>
+          </div>
+        </div>
+        <div class="calib">
           <p class="tlabel2">印刷の大きさの直し</p>
           <p class="hint" id="calibnow"></p>
           <p class="hint">B5に印刷して、点線の長さを測って入れてください。次から20.8cm×14.8cmで出るように直します。</p>
@@ -138,7 +145,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     </div>
 
     <div>
-      <div class="prevhead"><b>できあがりの見本</b><span>B5横向きで印刷して、点線で切り取ります</span></div>
+      <div class="prevhead"><b>できあがりの見本</b><span id="modeinfo">B5横向きで印刷して、点線で切り取ります</span></div>
       <div class="paper"><canvas id="prev"></canvas></div>
     </div>
   </div>
@@ -157,7 +164,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 (function(){
 "use strict";
 /* 全員に使う設定（先生が「全員に反映する」を押すと書きかわる） */
-var SETTINGS = {"indent":true,"kaiwa":false,"sx":1.0246,"sy":1.0207};
+var SETTINGS = {"indent":true,"kaiwa":false,"sx":1,"sy":1,"mode":"bunshu"};
 /* 印刷の大きさの直し（見本・保存画像に使う） */
 var SX = SETTINGS.sx || 1, SY = SETTINGS.sy || 1;
 var PRISTINE = document.getElementById("page").outerHTML;
@@ -174,6 +181,15 @@ var CELL = AH / ROWS;                // マス（正方形）
 var PITCH = AW / COLS;               // 行の間隔
 var FS = CELL * 0.8;                 // 文字の大きさ
 var FONT = '600 ' + FS + 'px "Klee One"';
+/* 保存する画像の形：文集用（真ん中に20.8×14.8cm・点線あり）／保護者確認用（点線なし・余白狭い1.27cm） */
+var MODE = "bunshu";
+function setGeom(m){
+  MODE = m === "parent" ? "parent" : "bunshu";
+  if (MODE === "parent"){ MX = MY = 12.7 * MM; AW = W - MX * 2; AH = H - MY * 2; }
+  else { AW = 208 * MM; AH = 148 * MM; MX = (W - AW) / 2; MY = (H - AH) / 2; }
+  CELL = AH / ROWS; PITCH = AW / COLS; FS = CELL * 0.8; FONT = '600 ' + FS + 'px "Klee One"';
+}
+setGeom(SETTINGS.mode);
 var BODY_COLS = COLS - 2;            // 3行目から本文
 var TITLE_START = 3;                 // 上から3マス空ける
 
@@ -368,12 +384,14 @@ function render(canvas, scale, data){
   // マス目は描かない（文字の位置はマス目があるときと同じ）
   var gap = PITCH - CELL;
 
-  // 切り取り線（うすい点線）
-  ctx.save();
-  ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
-  ctx.setLineDash([2 * MM, 1.5 * MM]);
-  ctx.strokeRect(MX, MY, AW, AH);
-  ctx.restore();
+  // 切り取り線（うすい点線）：文集用だけ
+  if (MODE === "bunshu"){
+    ctx.save();
+    ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
+    ctx.setLineDash([2 * MM, 1.5 * MM]);
+    ctx.strokeRect(MX, MY, AW, AH);
+    ctx.restore();
+  }
 
   ctx.fillStyle = "#111111"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   function put(colIdx, rowIdx, cell){
@@ -471,9 +489,12 @@ function addDpi(buf){
   out.set(src.subarray(0, 33)); out.set(chunk, 33); out.set(src.subarray(33), 54);
   return new Blob([out], {type: "image/png"});
 }
+function refreshMode(){
+  $("modeinfo").textContent = MODE === "parent" ? "B5横向き・保護者確認用（点線なし）" : "B5横向きで印刷して、点線で切り取ります";
+}
 function fileName(){
   var n = (els.sei.value + els.mei.value).replace(/[\\\/:*?"<>|\s]/g, "");
-  return "文集_" + (n || "原稿") + ".png";
+  return (MODE === "parent" ? "保護者確認用_" : "文集_") + (n || "原稿") + ".png";
 }
 saveBtn.addEventListener("click", function(){
   saveBtn.disabled = true;
@@ -521,13 +542,14 @@ try {
 ["title", "sei", "mei", "body"].forEach(function(k){ els[k].addEventListener("input", schedule); });
 els.indent.addEventListener("change", schedule); els.kaiwa.addEventListener("change", schedule);
 window.addEventListener("resize", schedule);
+refreshMode();
 update();
 loadFont().then(update);
 
 /* ===== 先生（このページの持ち主）だけ設定を変えられる ===== */
 var applyBtn = $("apply"), applyMsg = $("applymsg");
 function settingsChanged(){
-  return els.indent.checked !== (SETTINGS.indent !== false) || els.kaiwa.checked !== (SETTINGS.kaiwa !== false) ||
+  return els.indent.checked !== (SETTINGS.indent !== false) || els.kaiwa.checked !== (SETTINGS.kaiwa !== false) || MODE !== (SETTINGS.mode === "parent" ? "parent" : "bunshu") ||
     Math.abs(SX - (SETTINGS.sx || 1)) > 1e-4 || Math.abs(SY - (SETTINGS.sy || 1)) > 1e-4;
 }
 function pct(v){ var d = Math.round((v - 1) * 1000) / 10; return d === 0 ? "そのまま" : (d > 0 ? d + "％大きく" : (-d) + "％小さく"); }
@@ -557,6 +579,10 @@ if (window.claude && window.claude.use && SCRIPT_TEXT){
   }).then(function(owner){
     if (!owner) return;
     $("settings").hidden = false; refreshApply();
+    $(MODE === "parent" ? "mParent" : "mBunshu").checked = true;
+    ["mBunshu", "mParent"].forEach(function(id){
+      $(id).addEventListener("change", function(){ if (!this.checked) return; setGeom(this.value); boxCache = {}; slantCache = {}; refreshMode(); refreshApply(); schedule(); });
+    });
     $("calib").addEventListener("click", function(){
       var mw = parseFloat($("mw").value), mh = parseFloat($("mh").value);
       if (!(mw >= 15 && mw <= 25) || !(mh >= 10 && mh <= 18)){
@@ -574,7 +600,7 @@ if (window.claude && window.claude.use && SCRIPT_TEXT){
     els.indent.addEventListener("change", refreshApply); els.kaiwa.addEventListener("change", refreshApply);
     applyBtn.addEventListener("click", function(){
       applyBtn.disabled = true; applyMsg.textContent = "反映しています…";
-      var next = {indent: els.indent.checked, kaiwa: els.kaiwa.checked, sx: Math.round(SX * 10000) / 10000, sy: Math.round(SY * 10000) / 10000};
+      var next = {indent: els.indent.checked, kaiwa: els.kaiwa.checked, mode: MODE, sx: Math.round(SX * 10000) / 10000, sy: Math.round(SY * 10000) / 10000};
       window.claude.use("artifact").then(function(art){
         if (!art) throw {code: "unavailable"};
         return art.publish(buildPage(next));
