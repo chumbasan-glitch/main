@@ -79,6 +79,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 .field label{display:block;font-weight:700;font-size:14px;margin-bottom:3px}
 .field input,.field textarea{width:100%;padding:6px 9px;border:1.5px solid var(--line);border-radius:7px;background:var(--surface)}
 .field textarea{min-height:300px;resize:vertical;line-height:1.7}
+.field.allin textarea{min-height:64px;border-style:dashed;border-color:var(--accent);background:var(--accent-soft)}
 .two{display:grid;grid-template-columns:5em 1fr;gap:8px}
 .status{border-radius:8px;padding:8px 10px;font-size:14px;font-weight:700;margin-bottom:10px;background:var(--accent-soft);color:var(--accent)}
 .status.ng{background:var(--warn-soft);color:var(--warn)}
@@ -159,6 +160,11 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
     <section class="col" aria-label="入力">
       <h2>作文の入力</h2>
       <div id="editor">
+        <div class="field allin">
+          <label for="allin">まとめて貼り付け（1行目＝題名、2行目＝名前、3行目から本文）</label>
+          <textarea id="allin" placeholder="子どもの作文をここに貼り付けると、下の題名・名前・本文に分けて入ります"></textarea>
+          <p class="hint" id="allinmsg"></p>
+        </div>
         <div class="field two">
           <div><label for="no">番号</label><input type="text" id="no" autocomplete="off"></div>
           <div><label for="name">名前（姓と名の間にスペース）</label><input type="text" id="name" autocomplete="off" placeholder="例：山田 花子"></div>
@@ -922,7 +928,7 @@ function renderList(){
 }
 function select(i){
   closeOv(true);
-  cur = i; var s = students[i];
+  cur = i; var s = students[i]; $("allinmsg").textContent = "";
   if (s){ F.no.value = s.no; F.name.value = s.name; F.title.value = s.title; F.body.value = s.body; }
   renderList(); schedule(0);
 }
@@ -1029,6 +1035,25 @@ function checkFont(){
 }
 
 /* ===== 入力欄 ===== */
+/* まとめて貼り付け：1行目＝題名、2行目＝名前、3行目から本文に分ける */
+$("allin").addEventListener("input", function(){
+  var v = this.value.replace(/\r\n?/g, "\n");
+  if (v.indexOf("\n") < 0) return;                                   // 1行だけのときは待つ（打ちこみ中）
+  var lines = v.split("\n");
+  while (lines.length && !lines[0].trim()) lines.shift();              // 先頭の空いた行は飛ばす
+  var title = (lines.shift() || "").trim();
+  while (lines.length && !lines[0].trim()) lines.shift();
+  var name = (lines.shift() || "").trim();
+  while (lines.length && !lines[0].trim()) lines.shift();
+  var body = lines.join("\n").replace(/\n+$/, "");
+  var s = students[cur]; if (!s) return;
+  if (title) s.title = title; if (name) s.name = name;            // 空いていたら、もとのまま
+  s.body = body;
+  F.title.value = s.title; F.name.value = s.name; F.body.value = s.body;
+  this.value = "";
+  $("allinmsg").textContent = "題名「" + s.title + "」、名前「" + s.name + "」、本文に分けて入れました。";
+  autosave(); renderList(); schedule(0);
+});
 Object.keys(F).forEach(function(k){
   F[k].addEventListener("input", function(){
     var s = students[cur]; if (!s) return;
