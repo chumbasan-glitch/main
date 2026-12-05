@@ -30,9 +30,9 @@ def build(kind):
 <w:pPrDefault><w:pPr><w:snapToGrid/><w:spacing w:before="0" w:after="0"/><w:kinsoku/><w:overflowPunct w:val="0"/><w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/><w:adjustRightInd w:val="0"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:latentStyles w:defLockedState="1" w:defUIPriority="99" w:defSemiHidden="0" w:defUnhideWhenUsed="0" w:defQFormat="0" w:count="0"/>
 <w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:qFormat/>
-<w:pPr><w:ind w:firstLineChars="100" w:firstLine="{sz*10}"/></w:pPr><w:rPr>{rpr}</w:rPr></w:style>
+<w:pPr><w:spacing w:before="0" w:after="0" w:line="{line_pitch}" w:lineRule="exact"/><w:ind w:firstLineChars="100" w:firstLine="{sz*10}"/></w:pPr><w:rPr>{rpr}</w:rPr></w:style>
 <w:style w:type="paragraph" w:customStyle="1" w:styleId="title"><w:name w:val="題名"/><w:basedOn w:val="a"/><w:next w:val="namae"/><w:qFormat/>
-<w:pPr><w:pageBreakBefore/><w:ind w:leftChars="300" w:left="{sz*30}" w:firstLineChars="0" w:firstLine="0"/></w:pPr></w:style>
+<w:pPr><w:pageBreakBefore/><w:ind w:firstLineChars="300" w:firstLine="{sz*30}"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:customStyle="1" w:styleId="namae"><w:name w:val="名前"/><w:basedOn w:val="a"/><w:next w:val="a"/><w:qFormat/>
 <w:pPr><w:jc w:val="right"/><w:ind w:rightChars="100" w:right="{sz*10}" w:firstLineChars="0" w:firstLine="0"/></w:pPr></w:style>
 <w:style w:type="character" w:default="1" w:styleId="a0"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>
