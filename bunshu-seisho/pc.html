@@ -1224,7 +1224,7 @@ $("file").addEventListener("change", function(){
   };
   rd.readAsText(f, "utf-8");
 });
-window.addEventListener("beforeunload", function(e){ if (dirty){ e.preventDefault(); e.returnValue = ""; } });
+// 閉じるときの「変更が保存されない可能性があります」は出さない（入力した内容は、このパソコンのブラウザに自動で残るため）
 
 /* ===== 原稿の上で直す ===== */
 var ovTarget = null;
