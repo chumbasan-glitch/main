@@ -255,7 +255,7 @@ var CELL = AH / ROWS, PITCH = AW / COLS, GAP = PITCH - CELL;
 var FS = CELL * 0.8;
 /* 印刷の直し：学校のプリンターで印刷すると 横20.8→19.9cm、縦14.8→14.2cm に小さくなったので、その分だけ大きく作る */
 var PRINT_SX = 20.8 / 19.9, PRINT_SY = 14.8 / 14.2;
-/* 保護者確認用の押印欄（左はしの下）：四角1.6cm、その上に「保護者印」と日付「／」 */
+/* 保護者確認用の押印欄（左はしの下）：四角1.6cm、その上に「保護者印」、日付「／」、「日付」 */
 var STAMP = 16 * MM, STAMP_W = 20 * MM;
 /* 印刷の種類：文集用（真ん中に20.8×14.8cm・点線あり）／保護者確認用（点線なし・余白狭い1.27cm） */
 var MODE = "bunshu";
@@ -473,6 +473,7 @@ function drawStamp(ctx){
   ctx.fillStyle = "#333333"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   ctx.font = "600 " + (3.2 * MM) + "px " + FONTS[curFont].family + ", serif";
   ctx.fillText("保護者印", cx, by - 1.5 * MM);                                                   // 文字
+  ctx.fillText("日付", cx, by - 13.2 * MM);                                                        // 文字「日付」
   ctx.font = "600 " + (4.2 * MM) + "px " + FONTS[curFont].family + ", serif";
   ctx.fillText("／", cx, by - 7.6 * MM);                                                           // 日付「　／　」
   ctx.lineWidth = 0.25 * MM; ctx.strokeStyle = "#888888";
