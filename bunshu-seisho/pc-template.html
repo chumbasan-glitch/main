@@ -86,6 +86,8 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 .modesw label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;font-size:14px}
 .modesw label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .modesw input{accent-color:var(--accent)}
+.modesw .stampopt{border-style:dashed}
+.modesw .stampopt[hidden]{display:none}
 .prevhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .prevhead b{font-size:15px}
 .prevhead span{font-size:13px;color:var(--ink-soft)}
@@ -181,6 +183,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
       <div class="modesw" role="radiogroup" aria-label="印刷の種類">
         <label><input type="radio" name="mode" value="bunshu" checked> 文集用（点線あり）</label>
         <label><input type="radio" name="mode" value="parent"> 保護者確認用（点線なし・余白狭い）</label>
+        <label class="stampopt" id="stampopt" hidden><input type="checkbox" id="stamp"> 保護者印の欄をつける</label>
       </div>
       <div class="prevhead"><b>印刷用の原稿（クリックするとその行を直せます）</b><span id="modeinfo">B5横・点線が20.8cm×14.8cm</span></div>
       <div class="paper" id="paper">
@@ -261,7 +264,7 @@ var STAMP = 16 * MM, STAMP_W = 20 * MM;
 var MODE = "bunshu";
 function setGeom(m){
   MODE = m;
-  if (m === "parent"){ MX = MY = 12.7 * MM; AH = H - MY * 2; AW = W - MX * 2 - STAMP_W; }   // 左はしに押印欄の分をあける
+  if (m === "parent"){ MX = MY = 12.7 * MM; AH = H - MY * 2; AW = W - MX * 2 - (S.stamp ? STAMP_W : 0); }   // 押印欄をつけるときは、左はしにその分をあける
   else { AW = 208 * MM; AH = 148 * MM; MX = (W - AW) / 2; MY = (H - AH) / 2; }
   CELL = AH / ROWS; PITCH = AW / COLS; GAP = PITCH - CELL; FS = CELL * 0.8;
 }
@@ -455,7 +458,7 @@ function render(canvas, scale, L){
     ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
     ctx.setLineDash([2 * MM, 1.5 * MM]); ctx.strokeRect(MX, MY, AW, AH); ctx.restore();
   }
-  if (MODE === "parent") drawStamp(ctx);
+  if (MODE === "parent" && S.stamp) drawStamp(ctx);
   ctx.fillStyle = "#111111";
   function put(c, r, cell){
     if (c >= COLS || r >= ROWS || r < 0) return;
@@ -499,7 +502,7 @@ function check(L){
 }
 
 /* ===== データ ===== */
-var S = {font: "klee", indent: true, kaiwa: false, sx: 0, sy: 0};
+var S = {font: "klee", indent: true, kaiwa: false, sx: 0, sy: 0, stamp: true};
 var students = [], cur = -1, uid = 1;
 var KEY = "bunshu-pc-v1";
 function newStudent(o){
@@ -511,7 +514,7 @@ function snapshot(){ return {app: "bunshu-seisho-pc", version: 2, settings: S, s
 function loadData(d){
   if (!d || !Array.isArray(d.students)) throw new Error("bad");
   var st = d.settings || {};
-  S = {font: "klee", indent: st.indent !== false, kaiwa: !!st.kaiwa, sx: +st.sx || 0, sy: +st.sy || 0};
+  S = {font: "klee", indent: st.indent !== false, kaiwa: !!st.kaiwa, sx: +st.sx || 0, sy: +st.sy || 0, stamp: st.stamp !== false};
   students = d.students.map(newStudent);
   cur = students.length ? 0 : -1;
 }
@@ -549,7 +552,8 @@ function select(i){
   renderList(); schedule(0);
 }
 function fillSettings(){
-  $("indent").checked = S.indent; $("kaiwa").checked = S.kaiwa;
+  $("indent").checked = S.indent; $("kaiwa").checked = S.kaiwa; $("stamp").checked = S.stamp;
+  if (MODE === "parent") setGeom("parent");
   curFont = S.font; checkFont();
 }
 
@@ -912,8 +916,10 @@ function modeLabel(){ return MODE === "parent" ? "保護者確認用" : "文集�
 function refreshMode(){
   $("pdfone").textContent = "この人だけPDF（" + modeLabel() + "）";
   $("pdfall").textContent = "全員分をPDFにする（" + modeLabel() + "）";
-  $("modeinfo").textContent = MODE === "parent" ? "B5横・点線なし・余白1.27cm・左下に日付と保護者印" : "B5横・点線が20.8cm×14.8cm";
+  $("modeinfo").textContent = MODE === "parent" ? (S.stamp ? "B5横・点線なし・余白1.27cm・左下に日付と保護者印" : "B5横・点線なし・余白1.27cm（紙いっぱい）") : "B5横・点線が20.8cm×14.8cm";
+  $("stampopt").hidden = MODE !== "parent";
 }
+$("stamp").addEventListener("change", function(){ S.stamp = this.checked; autosave(); closeOv(true); if (MODE === "parent") setGeom("parent"); refreshMode(); schedule(0); });
 Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function(r){
   r.addEventListener("change", function(){ if (!this.checked) return; closeOv(true); setGeom(this.value); boxCache = {}; slantCache = {}; refreshMode(); schedule(0); });
 });
