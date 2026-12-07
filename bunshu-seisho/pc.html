@@ -141,8 +141,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
     <span id="fontwarn" class="fontwarn" hidden></span>
     <label><input type="checkbox" id="indent"> 段落の始めを1マス空ける</label>
     <label><input type="checkbox" id="kaiwa"> 「　」で始まる段落は空けない</label>
-    <span>印刷の直し：横 <input class="calnum" type="number" id="sx" step="0.1" min="-10" max="10">％ 縦 <input class="calnum" type="number" id="sy" step="0.1" min="-10" max="10">％</span>
-    <span class="note">（印刷して小さく出るときだけ。ふつうは0）</span>
+    <span class="note">印刷で小さくなる分をみこして、少し大きく作っています（点線が横20.8cm×縦14.8cmで出るように）</span>
   </div>
 
   <div class="main3">
@@ -656,6 +655,8 @@ var MX = (W - AW) / 2, MY = (H - AH) / 2;
 var ROWS = 23, COLS = 28;
 var CELL = AH / ROWS, PITCH = AW / COLS, GAP = PITCH - CELL;
 var FS = CELL * 0.8;
+/* 印刷の直し：学校のプリンターで印刷すると 横20.8→19.9cm、縦14.8→14.2cm に小さくなったので、その分だけ大きく作る */
+var PRINT_SX = 20.8 / 19.9, PRINT_SY = 14.8 / 14.2;
 /* 印刷の種類：文集用（真ん中に20.8×14.8cm・点線あり）／保護者確認用（点線なし・余白狭い1.27cm） */
 var MODE = "bunshu";
 function setGeom(m){
@@ -847,7 +848,7 @@ function render(canvas, scale, L){
   var ctx = canvas.getContext("2d");
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, H);
-  var sx = 1 + (S.sx || 0) / 100, sy = 1 + (S.sy || 0) / 100;
+  var sx = PRINT_SX, sy = PRINT_SY;
   ctx.translate(W / 2, H / 2); ctx.scale(sx, sy); ctx.translate(-W / 2, -H / 2);
   if (MODE === "bunshu"){                                       // 切り取り線（文集用だけ）
     ctx.save();
@@ -934,7 +935,7 @@ function select(i){
 }
 function fillSettings(){
   $("indent").checked = S.indent; $("kaiwa").checked = S.kaiwa;
-  $("sx").value = S.sx; $("sy").value = S.sy; curFont = S.font; checkFont();
+  curFont = S.font; checkFont();
 }
 
 var timer = null;
@@ -1063,7 +1064,6 @@ Object.keys(F).forEach(function(k){
 var listTimer = null;
 $("indent").addEventListener("change", function(){ S.indent = this.checked; autosave(); renderList(); schedule(0); });
 $("kaiwa").addEventListener("change", function(){ S.kaiwa = this.checked; autosave(); renderList(); schedule(0); });
-["sx", "sy"].forEach(function(k){ $(k).addEventListener("input", function(){ var v = parseFloat(this.value); S[k] = isFinite(v) ? Math.max(-10, Math.min(10, v)) : 0; autosave(); schedule(); }); });
 
 $("add").addEventListener("click", function(){
   var maxNo = students.reduce(function(m, s){ var n = parseInt(s.no, 10); return isFinite(n) && n > m ? n : m; }, 0);
@@ -1218,7 +1218,7 @@ window.addEventListener("beforeunload", function(e){ if (dirty){ e.preventDefaul
 /* ===== 原稿の上で直す ===== */
 var ovTarget = null;
 function canvasMap(){
-  var f = prev.clientWidth / W, sx = 1 + (S.sx || 0) / 100, sy = 1 + (S.sy || 0) / 100;
+  var f = prev.clientWidth / W, sx = PRINT_SX, sy = PRINT_SY;
   return {f: f, X: function(x){ return (W / 2 + (x - W / 2) * sx) * f; }, Y: function(y){ return (H / 2 + (y - H / 2) * sy) * f; }, sx: sx, sy: sy};
 }
 prev.addEventListener("click", function(e){
