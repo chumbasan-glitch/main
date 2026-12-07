@@ -255,11 +255,13 @@ var CELL = AH / ROWS, PITCH = AW / COLS, GAP = PITCH - CELL;
 var FS = CELL * 0.8;
 /* 印刷の直し：学校のプリンターで印刷すると 横20.8→19.9cm、縦14.8→14.2cm に小さくなったので、その分だけ大きく作る */
 var PRINT_SX = 20.8 / 19.9, PRINT_SY = 14.8 / 14.2;
+/* 保護者確認用の押印欄（左はしの下）：四角1.6cm、その上に「保護者印」と日付「／」 */
+var STAMP = 16 * MM, STAMP_W = 20 * MM;
 /* 印刷の種類：文集用（真ん中に20.8×14.8cm・点線あり）／保護者確認用（点線なし・余白狭い1.27cm） */
 var MODE = "bunshu";
 function setGeom(m){
   MODE = m;
-  if (m === "parent"){ MX = MY = 12.7 * MM; AW = W - MX * 2; AH = H - MY * 2; }
+  if (m === "parent"){ MX = MY = 12.7 * MM; AH = H - MY * 2; AW = W - MX * 2 - STAMP_W; }   // 左はしに押印欄の分をあける
   else { AW = 208 * MM; AH = 148 * MM; MX = (W - AW) / 2; MY = (H - AH) / 2; }
   CELL = AH / ROWS; PITCH = AW / COLS; GAP = PITCH - CELL; FS = CELL * 0.8;
 }
@@ -453,6 +455,7 @@ function render(canvas, scale, L){
     ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
     ctx.setLineDash([2 * MM, 1.5 * MM]); ctx.strokeRect(MX, MY, AW, AH); ctx.restore();
   }
+  if (MODE === "parent") drawStamp(ctx);
   ctx.fillStyle = "#111111";
   function put(c, r, cell){
     if (c >= COLS || r >= ROWS || r < 0) return;
@@ -462,6 +465,19 @@ function render(canvas, scale, L){
   var ns = ROWS - 1 - L.name.length;
   L.name.forEach(function(cell, i){ put(1, ns + i, cell); });
   L.body.forEach(function(col, ci){ col.cells.forEach(function(cell, ri){ put(2 + ci, ri, cell); }); });
+}
+function drawStamp(ctx){
+  var bx = 12.7 * MM, by = MY + AH - STAMP, cx = bx + STAMP / 2;
+  ctx.save();
+  ctx.strokeStyle = "#666666"; ctx.lineWidth = 0.3 * MM; ctx.strokeRect(bx, by, STAMP, STAMP);   // 押印の四角
+  ctx.fillStyle = "#333333"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.font = "600 " + (3.2 * MM) + "px " + FONTS[curFont].family + ", serif";
+  ctx.fillText("保護者印", cx, by - 1.5 * MM);                                                   // 文字
+  ctx.font = "600 " + (4.2 * MM) + "px " + FONTS[curFont].family + ", serif";
+  ctx.fillText("／", cx, by - 7.6 * MM);                                                           // 日付「　／　」
+  ctx.lineWidth = 0.25 * MM; ctx.strokeStyle = "#888888";
+  ctx.beginPath(); ctx.moveTo(bx, by - 6.6 * MM); ctx.lineTo(bx + STAMP, by - 6.6 * MM); ctx.stroke();
+  ctx.restore();
 }
 function countChars(str){ return chars(str).filter(function(c){ return c !== "　"; }).length; }
 function check(L){
@@ -895,7 +911,7 @@ function modeLabel(){ return MODE === "parent" ? "保護者確認用" : "文集�
 function refreshMode(){
   $("pdfone").textContent = "この人だけPDF（" + modeLabel() + "）";
   $("pdfall").textContent = "全員分をPDFにする（" + modeLabel() + "）";
-  $("modeinfo").textContent = MODE === "parent" ? "B5横・点線なし・余白1.27cm" : "B5横・点線が20.8cm×14.8cm";
+  $("modeinfo").textContent = MODE === "parent" ? "B5横・点線なし・余白1.27cm・左下に日付と保護者印" : "B5横・点線が20.8cm×14.8cm";
 }
 Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function(r){
   r.addEventListener("change", function(){ if (!this.checked) return; closeOv(true); setGeom(this.value); boxCache = {}; slantCache = {}; refreshMode(); schedule(0); });
