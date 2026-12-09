@@ -63,9 +63,16 @@ header.top h1{margin:0 8px 0 0;font-family:var(--klee,"Klee One"),serif;font-wei
 .col+.col{border-left:1px solid var(--line)}
 h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 .list{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.itemrow{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px}
+.itemrow input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.item .pdf{grid-column:2;font-size:12px;font-weight:700;color:var(--accent)}
+.item .pdf.re{color:var(--warn)}
+.seltools{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.seltools button{font-size:12px;padding:4px 8px}
+.selcount{font-size:13px;color:var(--ink-soft);margin:0 0 6px}
 .item{display:grid;grid-template-columns:2.4em 1fr;gap:2px 6px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;cursor:pointer}
 .item.on{border-color:var(--accent);background:var(--accent-soft)}
-.item .no{grid-row:span 2;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink-soft)}
+.item .no{grid-row:span 3;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink-soft)}
 .item .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .st{font-size:12px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .st.ng{color:var(--warn);font-weight:700}
@@ -145,6 +152,12 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
   <div class="main3">
     <section class="col" aria-label="名簿">
       <h2>名簿（<span id="count">0</span>人）</h2>
+      <p class="selcount">チェックした人をPDFにします（<span id="selnum">0</span>人）</p>
+      <div class="seltools">
+        <button class="btn" id="selFilled">入力済みの人をえらぶ</button>
+        <button class="btn" id="selNotDone">保護者用PDFがまだの人をえらぶ</button>
+        <button class="btn" id="selNone">全員はずす</button>
+      </div>
       <div class="list" id="list"></div>
       <div class="listbtns">
         <button class="btn main" id="names">人数から名簿を作る</button>
@@ -507,9 +520,16 @@ var KEY = "bunshu-pc-v1";
 function newStudent(o){
   o = o || {};
   var name = o.name !== undefined ? o.name : ((o.sei || "") + (o.sei && o.mei ? " " : "") + (o.mei || ""));   // 前の形（姓・名べつ）の下書きも開ける
-  return {id: uid++, no: o.no || "", name: name, title: o.title || "", body: o.body || ""};
+  return {id: uid++, no: o.no || "", name: name, title: o.title || "", body: o.body || "", sel: o.sel === undefined ? true : !!o.sel, pdfP: o.pdfP || "", pdfPh: o.pdfPh || ""};
 }
-function snapshot(){ return {app: "bunshu-seisho-pc", version: 2, settings: S, students: students.map(function(s){ return {no: s.no, name: s.name, title: s.title, body: s.body}; })}; }
+/* 作文の中身のしるし（保護者用PDFのあとで直したかを見分ける） */
+function contentHash(s){
+  var t = s.title + "\u0001" + s.name + "\u0001" + s.body, h = 5381;
+  for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function hasBody(s){ return !!s.body.replace(/[\s\u3000]/g, ""); }
+function snapshot(){ return {app: "bunshu-seisho-pc", version: 2, settings: S, students: students.map(function(s){ return {no: s.no, name: s.name, title: s.title, body: s.body, sel: s.sel, pdfP: s.pdfP, pdfPh: s.pdfPh}; })}; }
 function loadData(d){
   if (!d || !Array.isArray(d.students)) throw new Error("bad");
   var st = d.settings || {};
@@ -532,17 +552,28 @@ function renderList(){
   if (!students.length){ var e = document.createElement("div"); e.className = "empty"; e.textContent = "まだだれも入っていません。まず「人数から名簿を作る」で、名前を入れてください。"; box.appendChild(e); }
   students.forEach(function(s, i){
     var r = check(layoutStudent(s));
+    var row = document.createElement("div"); row.className = "itemrow";
+    var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!s.sel; cb.title = "PDFにする";
+    cb.setAttribute("aria-label", stLabel(s) + "をPDFにする");
+    cb.addEventListener("change", function(){ s.sel = this.checked; autosave(); refreshPdfBtn(); });
     var b = document.createElement("button"); b.type = "button"; b.className = "item" + (i === cur ? " on" : "");
     var no = document.createElement("span"); no.className = "no"; no.textContent = s.no || "－";
     var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = stLabel(s);
     var st = document.createElement("span"); st.className = "st" + (r.ok ? "" : " ng");
     st.textContent = !s.body.trim() ? "本文なし" : (r.over > 0 ? "あと" + r.overChars + "字けずる" : (r.ok ? (s.title || "題名なし") : r.msgs[0]));
     b.appendChild(no); b.appendChild(nm); b.appendChild(st);
+    if (s.pdfP){
+      var pd = document.createElement("span"), same = s.pdfPh === contentHash(s);
+      pd.className = "pdf" + (same ? "" : " re");
+      pd.textContent = same ? "保護者用PDF済（" + s.pdfP + "）" : "保護者用PDF済・あとで直しあり";
+      b.appendChild(pd);
+    }
     b.addEventListener("click", function(){ select(i); });
-    box.appendChild(b);
+    row.appendChild(cb); row.appendChild(b); box.appendChild(row);
   });
   $("editor").style.visibility = cur >= 0 ? "visible" : "hidden";
-  $("pdfone").disabled = cur < 0; $("pdfall").disabled = !students.length;
+  $("pdfone").disabled = cur < 0;
+  refreshPdfBtn();
 }
 function select(i){
   closeOv(true);
@@ -911,10 +942,20 @@ ov.addEventListener("blur", function(){ setTimeout(function(){ if (document.acti
 window.addEventListener("resize", function(){ closeOv(true); schedule(); });
 
 /* ===== PDF ===== */
+function selectedList(){ return students.filter(function(s){ return s.sel; }); }
+function refreshPdfBtn(){
+  var n = selectedList().length;
+  $("selnum").textContent = n;
+  $("pdfall").textContent = "えらんだ人をPDFにする（" + modeLabel() + "・" + n + "人）";
+  $("pdfall").disabled = !n;
+}
+$("selFilled").addEventListener("click", function(){ students.forEach(function(s){ s.sel = hasBody(s); }); autosave(); renderList(); });
+$("selNotDone").addEventListener("click", function(){ students.forEach(function(s){ s.sel = hasBody(s) && !(s.pdfP && s.pdfPh === contentHash(s)); }); autosave(); renderList(); });
+$("selNone").addEventListener("click", function(){ students.forEach(function(s){ s.sel = false; }); autosave(); renderList(); });
 function modeLabel(){ return MODE === "parent" ? "保護者確認用" : "文集用"; }
 function refreshMode(){
   $("pdfone").textContent = "この人だけPDF（" + modeLabel() + "）";
-  $("pdfall").textContent = "全員分をPDFにする（" + modeLabel() + "）";
+  refreshPdfBtn();
   $("modeinfo").textContent = MODE === "parent" ? (S.stamp ? "B5横・点線なし・余白1.27cm・左下に日付と保護者印" : "B5横・点線なし・余白1.27cm（紙いっぱい）") : "B5横・点線が20.8cm×14.8cm";
   $("stampopt").hidden = MODE !== "parent";
 }
@@ -925,7 +966,12 @@ Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), fu
 refreshMode();
 function makePdf(list, name){
   if (!window.jspdf){ ask("PDFを作れません", "PDFを作るしくみが読みこめませんでした。インターネットにつながっているか確かめて、ページを開き直してください。", null, "わかった"); return; }
+  var empty = list.filter(function(s){ return !hasBody(s); });
+  list = list.filter(hasBody);                                         // 本文が入っていない人は、PDFにしない
+  if (!list.length){ ask("PDFにできません", "えらんだ人に、本文が入っていません。", null, "わかった"); return; }
+  name = name.replace("{n}", list.length);
   var bad = list.filter(function(s){ return !check(layoutStudent(s)).ok; });
+  var forParent = MODE === "parent";
   function go(){
     $("mProg").hidden = false; $("progBar").style.width = "0"; $("progP").textContent = "";
     loadFont(allText(list)).then(function(){
@@ -933,7 +979,13 @@ function makePdf(list, name){
       var cv = document.createElement("canvas"), i = 0;
       function step(){
         if (i >= list.length){
-          doc.save(name); $("mProg").hidden = true; return;
+          doc.save(name); $("mProg").hidden = true;
+          if (forParent){                                              // 保護者用PDF済のしるし
+            var d = new Date(), md = (d.getMonth() + 1) + "/" + d.getDate();
+            list.forEach(function(s){ s.pdfP = md; s.pdfPh = contentHash(s); });
+            autosave(); renderList();
+          }
+          return;
         }
         var s = list[i];
         render(cv, 1, layoutStudent(s));
@@ -947,11 +999,14 @@ function makePdf(list, name){
       step();
     });
   }
-  if (bad.length){
-    ask("このままPDFにしますか？", "次の人は、はみ出しや入れわすれがあります。はみ出した部分は印刷されません。\n\n" + bad.map(function(s){ return (s.no ? s.no + "番 " : "") + stLabel(s); }).join("\n"), go, "このまま作る");
-  } else go();
+  var who = function(a){ return a.map(function(s){ return (s.no ? s.no + "番 " : "") + stLabel(s); }).join("\n"); };
+  var msg = "";
+  if (empty.length) msg += "本文が入っていない次の人は、PDFにしません。\n" + who(empty) + "\n\n";
+  if (bad.length) msg += "次の人は、はみ出しや入れわすれがあります。はみ出した部分は印刷されません。\n" + who(bad);
+  if (msg) ask("このままPDFにしますか？（" + list.length + "人分）", msg.trim(), go, "このまま作る");
+  else go();
 }
-$("pdfall").addEventListener("click", function(){ closeOv(true); makePdf(students.slice(), (MODE === "parent" ? "保護者確認用" : "文集") + "_全員分_" + today() + ".pdf"); });
+$("pdfall").addEventListener("click", function(){ closeOv(true); makePdf(selectedList(), (MODE === "parent" ? "保護者確認用" : "文集") + "_{n}人分_" + today() + ".pdf"); });
 $("pdfone").addEventListener("click", function(){ closeOv(true); var s = students[cur]; if (s) makePdf([s], (MODE === "parent" ? "保護者確認用_" : "文集_") + ((s.no ? s.no + "番_" : "") + s.name).replace(/[\\\/:*?"<>|\s]/g, "") + ".pdf"); });
 
 /* ===== はじめに ===== */
