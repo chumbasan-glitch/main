@@ -64,7 +64,12 @@ header.top h1{margin:0 8px 0 0;font-family:var(--klee,"Klee One"),serif;font-wei
 .col+.col{border-left:1px solid var(--line)}
 h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 .list{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
-.itemrow{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px}
+.itemrow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px}
+.chkbtn{font-size:12px;font-weight:700;border:1.5px solid var(--line);background:var(--surface);color:var(--ink-soft);border-radius:8px;padding:6px 4px;width:3.2em;cursor:pointer;line-height:1.2}
+.chkbtn.on{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.item .ok2{grid-column:2;font-size:12px;font-weight:700;color:var(--accent)}
+.chkfield{display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 10px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.chkfield input{width:20px;height:20px;accent-color:var(--accent)}
 .itemrow input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
 .item .pdf{grid-column:2;font-size:12px;font-weight:700;color:var(--accent)}
 .item .pdf.re{color:var(--warn)}
@@ -73,7 +78,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 .selcount{font-size:13px;color:var(--ink-soft);margin:0 0 6px}
 .item{display:grid;grid-template-columns:2.4em 1fr;gap:2px 6px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;cursor:pointer}
 .item.on{border-color:var(--accent);background:var(--accent-soft)}
-.item .no{grid-row:span 3;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink-soft)}
+.item .no{grid-row:span 4;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink-soft)}
 .item .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .st{font-size:12px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .st.ng{color:var(--warn);font-weight:700}
@@ -153,10 +158,12 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
   <div class="main3">
     <section class="col" aria-label="名簿">
       <h2>名簿（<span id="count">0</span>人）</h2>
+      <p class="selcount">保護者確認済み：<span id="oknum">0</span>／<span id="oktotal">0</span>人（右の「確認」を押すと「済」になります）</p>
       <p class="selcount">チェックした人をPDFにします（<span id="selnum">0</span>人）</p>
       <div class="seltools">
         <button class="btn" id="selFilled">入力済みの人をえらぶ</button>
         <button class="btn" id="selNotDone">保護者用PDFがまだの人をえらぶ</button>
+        <button class="btn" id="selNoOk">保護者確認がまだの人をえらぶ</button>
         <button class="btn" id="selNone">全員はずす</button>
       </div>
       <div class="list" id="list"></div>
@@ -188,6 +195,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
           <p class="hint">段落の終わりでだけ改行します。改行したところが新しい段落になります。</p>
         </div>
         <div id="status" class="status"></div>
+        <label class="chkfield"><input type="checkbox" id="okchk"> 保護者の確認印が返ってきた（保護者確認済み）</label>
         <button class="btn warn" id="del">この人を名簿から消す</button>
       </div>
     </section>
@@ -521,7 +529,7 @@ var KEY = "bunshu-pc-v1";
 function newStudent(o){
   o = o || {};
   var name = o.name !== undefined ? o.name : ((o.sei || "") + (o.sei && o.mei ? " " : "") + (o.mei || ""));   // 前の形（姓・名べつ）の下書きも開ける
-  return {id: uid++, no: o.no || "", name: name, title: o.title || "", body: o.body || "", sel: o.sel === undefined ? true : !!o.sel, pdfP: o.pdfP || "", pdfPh: o.pdfPh || ""};
+  return {id: uid++, no: o.no || "", name: name, title: o.title || "", body: o.body || "", sel: o.sel === undefined ? true : !!o.sel, pdfP: o.pdfP || "", pdfPh: o.pdfPh || "", ok: o.ok || ""};
 }
 /* 作文の中身のしるし（保護者用PDFのあとで直したかを見分ける） */
 function contentHash(s){
@@ -530,7 +538,7 @@ function contentHash(s){
   return h.toString(36);
 }
 function hasBody(s){ return !!s.body.replace(/[\s\u3000]/g, ""); }
-function snapshot(){ return {app: "bunshu-seisho-pc", version: 2, settings: S, students: students.map(function(s){ return {no: s.no, name: s.name, title: s.title, body: s.body, sel: s.sel, pdfP: s.pdfP, pdfPh: s.pdfPh}; })}; }
+function snapshot(){ return {app: "bunshu-seisho-pc", version: 2, settings: S, students: students.map(function(s){ return {no: s.no, name: s.name, title: s.title, body: s.body, sel: s.sel, pdfP: s.pdfP, pdfPh: s.pdfPh, ok: s.ok}; })}; }
 function loadData(d){
   if (!d || !Array.isArray(d.students)) throw new Error("bad");
   var st = d.settings || {};
@@ -569,12 +577,31 @@ function renderList(){
       pd.textContent = same ? "保護者用PDF済（" + s.pdfP + "）" : "保護者用PDF済・あとで直しあり";
       b.appendChild(pd);
     }
+    if (s.ok){
+      var okl = document.createElement("span"); okl.className = "ok2"; okl.textContent = "保護者確認済（" + s.ok + "）";
+      b.appendChild(okl);
+    }
     b.addEventListener("click", function(){ select(i); });
-    row.appendChild(cb); row.appendChild(b); box.appendChild(row);
+    var kb = document.createElement("button"); kb.type = "button"; kb.className = "chkbtn" + (s.ok ? " on" : "");
+    kb.textContent = s.ok ? "済" : "確認";
+    kb.title = s.ok ? "保護者確認済み（押すと、もとにもどします）" : "保護者の確認印が返ってきたら押します";
+    kb.setAttribute("aria-pressed", s.ok ? "true" : "false");
+    kb.setAttribute("aria-label", stLabel(s) + "の保護者確認");
+    kb.addEventListener("click", function(){ setOk(s, !s.ok); });
+    row.appendChild(cb); row.appendChild(b); row.appendChild(kb); box.appendChild(row);
   });
   $("editor").style.visibility = cur >= 0 ? "visible" : "hidden";
   $("pdfone").disabled = cur < 0;
+  $("oknum").textContent = students.filter(function(x){ return x.ok; }).length;
+  $("oktotal").textContent = students.length;
+  if (students[cur]) $("okchk").checked = !!students[cur].ok;
   refreshPdfBtn();
+}
+/* 保護者確認済みのしるし（日付つき） */
+function setOk(s, on){
+  var d = new Date();
+  s.ok = on ? (d.getMonth() + 1) + "/" + d.getDate() : "";
+  autosave(); renderList();
 }
 function select(i){
   closeOv(true);
@@ -952,6 +979,8 @@ function refreshPdfBtn(){
 }
 $("selFilled").addEventListener("click", function(){ students.forEach(function(s){ s.sel = hasBody(s); }); autosave(); renderList(); });
 $("selNotDone").addEventListener("click", function(){ students.forEach(function(s){ s.sel = hasBody(s) && !(s.pdfP && s.pdfPh === contentHash(s)); }); autosave(); renderList(); });
+$("selNoOk").addEventListener("click", function(){ students.forEach(function(s){ s.sel = hasBody(s) && !s.ok; }); autosave(); renderList(); });
+$("okchk").addEventListener("change", function(){ var s = students[cur]; if (s) setOk(s, this.checked); });
 $("selNone").addEventListener("click", function(){ students.forEach(function(s){ s.sel = false; }); autosave(); renderList(); });
 function modeLabel(){ return MODE === "parent" ? "保護者確認用" : "文集用"; }
 function refreshMode(){
