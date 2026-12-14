@@ -1,0 +1,775 @@
+<title>宿題チェッカー</title>
+<meta name="claude:search" content="A homework submission checker for an elementary school class. Register the class roster, add homework with page ranges for everyone at once, tick off who handed it in by date or by assignment, and see each child's homework in a row with unsubmitted items in red. It makes A4 images of the missing-homework list and a classroom poster of who still owes it, and keeps a copy-and-paste backup. Data stays in this browser only.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a plain class tool for a teacher, used on an iPad every morning
+   IDEA a class roll book: one row per child, homework marked as it comes in
+   PICTURE the roll itself: names with red and green homework chips
+   COLOUR white cards on pale grey, blue for actions, red unsubmitted, green submitted
+   TYPE system Japanese sans (Hiragino on iPad)
+   LAYOUT one column of numbered cards; rows stack under 600px */
+:root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--ink:#263238;--soft:#66707a;--line:#dde1e5;--blue:#2f7fc9;--blue-d:#24689f;--green:#27a35a;--green-d:#1e8449;--red:#d9443a;--red-d:#b5352c;--grey:#7b858d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans JP",sans-serif;margin:0;padding-block:16px 96px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));overflow-x:clip}
+h1{font-size:32px;line-height:1.15;margin:4px 0 14px;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 8px}
+h3{font-size:16px;margin:10px 0 6px}
+.wrap{max-width:1100px;margin:0 auto}
+.card{background:var(--card);padding:16px;margin-bottom:18px;border-radius:10px;border:1px solid var(--line)}
+.card.hl{background:#eef6ff;border-color:#9cc5ea}
+input,select,button,textarea{font:inherit;font-size:16px;margin:4px 0}
+input,select,textarea{padding:8px;border:1px solid #b9c1c8;border-radius:6px;background:#fff;color:var(--ink)}
+input.page{width:72px}
+input.title{width:min(260px,100%)}
+textarea{width:100%;max-width:460px;height:150px}
+button{cursor:pointer;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:8px 14px;min-height:40px}
+button:hover{background:var(--blue-d)}
+button.green{background:var(--green)}
+button.green:hover{background:var(--green-d)}
+button.red{background:var(--red)}
+button.red:hover{background:var(--red-d)}
+button.grey{background:var(--grey)}
+button.small{font-size:13px;padding:4px 10px;min-height:32px}
+button.toggle{background:#fff;color:var(--ink);border:1px solid var(--blue)}
+button.toggle.on{background:var(--red);border-color:var(--red);color:#fff}
+.row-gap{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}
+.note{color:var(--soft);font-size:13px;margin:4px 0}
+.muted{color:var(--soft)}
+.done{color:var(--green-d);font-weight:700}
+.yet{color:var(--red);font-weight:700}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.tabs label{background:#e8ecef;padding:6px 14px;border-radius:18px;cursor:pointer}
+.tabs input{position:absolute;opacity:0;pointer-events:none}
+.tabs label:has(input:checked){background:var(--blue);color:#fff}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f1f3f5}
+.students{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px}
+.stag{display:flex;align-items:center;background:#eef0f2;padding:2px 8px;border-radius:6px;gap:6px}
+.stag input{width:58px;padding:4px;margin:0}
+.stag .name{flex:1;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:12px}
+.scard{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.scard-h{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--blue);padding-bottom:6px;margin-bottom:6px;gap:8px}
+.scard-h h4{margin:0;font-size:16px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px dashed #e6e9ec;gap:6px}
+.rows{margin-top:10px;border-top:1px solid var(--line)}
+.r{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.rn{width:160px;flex-shrink:0;font-weight:700;padding-top:4px}
+.rn small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.ri{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dl{font-size:13px;color:var(--soft);margin-left:4px}
+.chip{padding:5px 10px;margin:0;font-size:14px;border-radius:16px;border:1px solid;min-height:34px}
+.chip.ok{background:#e7f6ed;color:var(--green-d);border-color:var(--green)}
+.chip.ok:hover{background:#d3efdd}
+.chip.ng{background:#fdecea;color:var(--red-d);border-color:var(--red)}
+.chip.ng:hover{background:#f8d7d3}
+.chip .act{font-size:12px;background:var(--red);color:#fff;border-radius:8px;padding:0 6px;margin-left:6px}
+.count{font-size:16px;margin:6px 0}
+details summary{cursor:pointer;font-weight:700}
+.warn{background:#fdecea;border:1px solid var(--red);color:var(--red-d);padding:10px 12px;border-radius:8px;margin-bottom:14px;font-weight:700}
+.ok-box{background:#e7f6ed;border:1px solid var(--green);color:var(--green-d)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 32px));background:#263238;color:#fff;padding:12px 16px;border-radius:10px;z-index:60;white-space:pre-line;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#toast.bad{background:var(--red-d)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+#askOverlay{z-index:70}
+.box{background:#fff;border-radius:12px;padding:16px;max-width:900px;width:100%;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.box p{margin:0;white-space:pre-line}
+.box .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#imgOverlay{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#imgOverlay img{display:block;width:100%;border:1px solid var(--line);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:manipulation}
+.imglist{display:flex;flex-direction:column;gap:14px}
+.imglist figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.imglist figcaption{font-weight:700}
+#bkText{max-width:none;height:180px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+@media(max-width:600px){h1{font-size:26px}.r{flex-direction:column;gap:4px}.rn{width:auto}table{font-size:13px}th,td{padding:5px 4px}}
+</style>
+
+<div class="wrap">
+  <h1>宿題チェッカー</h1>
+  <div id="storeWarn" class="warn" hidden>この画面ではデータを保存できません。プライベートブラウズになっていないか確かめてください。閉じると入力した内容は消えます。</div>
+  <div id="bkWarn" class="warn" hidden></div>
+
+  <div class="card">
+    <h2>① 児童名の登録</h2>
+    <p class="note">1行に1人ずつ入力（名簿から貼り付けOK）。「1 山田太郎」のように先頭に出席番号を書くとその番号で登録します。番号がなければ続きの番号をつけます。</p>
+    <textarea id="studentBulk" placeholder="例：&#10;1 山田太郎&#10;2 佐藤花子&#10;鈴木一郎"></textarea>
+    <div><button data-act="addStudents">一括登録</button></div>
+    <div id="studentList"></div>
+  </div>
+
+  <div class="card hl">
+    <h2>② 宿題の登録</h2>
+    <p class="note">ページは「P10〜P12」なら左に10・右に12、1ページだけなら左だけ、ページがない宿題は空欄のまま。</p>
+    <h3>全員に一括で出す</h3>
+    <div class="row-gap">
+      <label>日付 <input type="date" id="bulkDate"></label>
+      <input type="text" class="title" id="bulkTitle" placeholder="宿題名（例: 漢字ドリル）">
+      <span>P<input type="number" min="0" class="page" id="bulkFrom">〜P<input type="number" min="0" class="page" id="bulkTo"></span>
+      <button class="green" data-act="addBulk">全員分を一括作成</button>
+    </div>
+    <h3 style="margin-top:16px">1人にだけ追加する</h3>
+    <div class="row-gap">
+      <label>日付 <input type="date" id="oneDate"></label>
+      <select id="oneStudent"><option value="">児童を選択</option></select>
+      <input type="text" class="title" id="oneTitle" placeholder="宿題名（例: 計算ドリル）">
+      <span>P<input type="number" min="0" class="page" id="oneFrom">〜P<input type="number" min="0" class="page" id="oneTo"></span>
+      <button data-act="addOne">個別に追加</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 提出チェック</h2>
+    <div class="tabs">
+      <label><input type="radio" name="checkMode" value="date" checked>日付で選ぶ</label>
+      <label><input type="radio" name="checkMode" value="hw">宿題で選ぶ</label>
+      <label><input type="radio" name="checkMode" value="title">宿題名でまとめる</label>
+    </div>
+    <div class="row-gap" id="ctlDate"><label>日付 <input type="date" id="checkDate"></label></div>
+    <div class="row-gap" id="ctlHw" hidden><label>宿題 <select id="checkHw"></select></label></div>
+    <div class="row-gap" id="ctlTitle" hidden><label>宿題名 <select id="checkTitle"></select></label></div>
+    <div class="row-gap"><button class="toggle" id="checkOnlyYet" data-act="flag" data-flag="checkOnlyYet">未提出の児童だけ表示</button></div>
+    <div id="checkBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>④ 個人別データ</h2>
+    <div id="pr-period"></div>
+    <div class="row-gap"><button class="toggle" id="prOnlyYet" data-act="flag" data-flag="prOnlyYet">未提出のある児童だけ表示</button></div>
+    <div id="prStats" class="count"></div>
+    <p class="note">宿題を押すと「提出済 ⇔ 未提出」が切り替わります。緑は提出済、赤は未提出。</p>
+    <div id="prBox"></div>
+    <details style="margin-top:14px">
+      <summary>登録した宿題データの一覧（削除はこちら）</summary>
+      <div class="scroll"><table id="dataTable"><thead><tr><th>日付</th><th>番号</th><th>児童名</th><th>宿題</th><th>状態</th><th></th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 未提出一覧</h2>
+    <div id="un-period"></div>
+    <div class="row-gap">
+      <button data-act="imgList">印刷用の画像を出す（一覧・A4縦）</button>
+      <button class="green" data-act="imgPoster">掲示用の画像を出す（A4横・宿題ごとに1枚）</button>
+    </div>
+    <div id="unStats" class="count"></div>
+    <p class="note">「提出」を押すと提出済になり、一覧から消えます。</p>
+    <div id="unBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>⑥ データのバックアップ</h2>
+    <p class="note">データはこのiPad（このブラウザ）の中だけに保存されていて、外へは送りません。ブラウザのデータが消えることがあるので、ときどきバックアップを取ってください。</p>
+    <p id="bkLast" class="count"></p>
+    <div class="row-gap">
+      <button data-act="bkOut">バックアップを取る</button>
+      <button class="grey" data-act="bkIn">バックアップから戻す</button>
+    </div>
+    <p class="note">バックアップには児童名が入っています。貼り付けて残す場所は、学校の個人情報の決まりに合ったところにしてください。</p>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<div class="overlay" id="askOverlay" hidden>
+  <div class="box" style="max-width:480px">
+    <p id="askMsg"></p>
+    <input type="text" id="askInput" hidden>
+    <div class="btns"><button class="grey" id="askNo">やめる</button><button id="askYes">OK</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="imgOverlay" hidden>
+  <div class="box">
+    <strong>画像の上を、指を動かさずに1秒ほど長押しして「写真に保存」をえらんでください</strong>
+    <p class="note">印刷するときは、用紙をA4、印刷の大きさを「用紙に合わせる」（ふちなしにしない）にしてください。</p>
+    <div class="btns"><button id="imgClose">閉じる</button></div>
+    <div id="imgList" class="imglist"></div>
+    <div class="btns"><button id="imgClose2">閉じる</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="bkOverlay" hidden>
+  <div class="box" style="max-width:640px">
+    <strong id="bkTitle"></strong>
+    <p class="note" id="bkHow"></p>
+    <textarea id="bkText" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row-gap" id="bkOutBtns"><button id="bkCopy">コピーする</button><button class="grey" id="bkSelect">全部を選ぶ</button><button class="green" id="bkFile" hidden>ファイルで保存</button></div>
+    <div class="row-gap" id="bkInBtns"><button class="green" id="bkLoad">この内容で戻す</button><button class="grey" id="bkPick">ファイルを選ぶ</button><input type="file" id="bkFileIn" accept=".json,.txt,application/json,text/plain" hidden></div>
+    <div class="btns"><button class="grey" id="bkClose">閉じる</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'hw_app_db', BK_KEY = 'hw_app_last_backup';
+let canStore = true;
+function load(k) { try { return localStorage.getItem(k); } catch (e) { canStore = false; return null; } }
+function store(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { canStore = false; $('storeWarn').hidden = false; return false; } }
+
+let db = null;
+try { db = JSON.parse(load(KEY)); } catch (e) { db = null; }
+if (!db || !Array.isArray(db.students) || !Array.isArray(db.homeworks)) db = { students: [], homeworks: [] };
+db.students.forEach((s, i) => { if (s.no == null) s.no = i + 1; });
+db.homeworks.forEach(h => { if (h.pageFrom == null) h.pageFrom = ''; if (h.pageTo == null) h.pageTo = ''; });
+
+const ui = { checkMode: 'date', checkOnlyYet: false, prOnlyYet: false };
+let idSeq = 0;
+const newId = () => Date.now() * 1000 + (idSeq++ % 1000);
+
+// ---------- 道具 ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+function monday() { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); }
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const shortDate = s => { const d = parseYmd(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
+const longDate = s => { const d = parseYmd(s); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`; };
+function pageText(h) {
+  if (h.pageFrom === '' && h.pageTo === '') return '';
+  if (h.pageFrom !== '' && h.pageTo !== '' && h.pageFrom !== h.pageTo) return `P${h.pageFrom}〜P${h.pageTo}`;
+  return `P${h.pageFrom !== '' ? h.pageFrom : h.pageTo}`;
+}
+const hwLabel = h => { const p = pageText(h); return p ? `${h.title} ${p}` : h.title; };
+const hwKey = h => [h.date, h.title, h.pageFrom, h.pageTo].join('|');
+const sorted = () => [...db.students].sort((a, b) => (a.no - b.no) || (a.id - b.id));
+const byId = id => db.students.find(s => s.id === id);
+const sLabel = s => `${s.no} ${s.name}`;
+const cmpHw = (a, b) => a.date.localeCompare(b.date) || hwLabel(a).localeCompare(hwLabel(b), 'ja');
+
+// ---------- お知らせ・確認（画面の中で出す） ----------
+let toastTimer = 0;
+function notify(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 7000 : 4500);
+}
+$('toast').addEventListener('click', () => { $('toast').hidden = true; });
+
+let askDone = null;
+function ask(msg, yesLabel, input) {
+  $('askMsg').textContent = msg;
+  $('askYes').textContent = yesLabel || 'OK';
+  $('askYes').className = /削除|置きかえ/.test(yesLabel || '') ? 'red' : '';
+  const inp = $('askInput');
+  inp.hidden = input == null; inp.value = input == null ? '' : input;
+  $('askOverlay').hidden = false;
+  if (input != null) setTimeout(() => inp.focus(), 50);
+  return new Promise(res => { askDone = res; });
+}
+function closeAsk(ok) {
+  $('askOverlay').hidden = true;
+  const r = askDone; askDone = null;
+  if (r) r(ok ? ($('askInput').hidden ? true : $('askInput').value) : false);
+}
+$('askYes').addEventListener('click', () => closeAsk(true));
+$('askNo').addEventListener('click', () => closeAsk(false));
+$('askInput').addEventListener('keydown', e => { if (e.key === 'Enter') closeAsk(true); });
+
+function readPages(fId, tId) {
+  let f = $(fId).value.trim(), t = $(tId).value.trim();
+  if (f === '' && t !== '') { f = t; t = ''; }
+  if (f !== '' && t !== '' && Number(t) < Number(f)) { notify('ページの範囲が逆になっています。', true); return null; }
+  if (f === t) t = '';
+  return { pageFrom: f, pageTo: t };
+}
+
+function save() {
+  store(KEY, JSON.stringify(db));
+  renderAll();
+}
+function renderAll() {
+  renderStudents(); renderSelects(); renderCheck(); renderPersonal(); renderTable(); renderUn(); renderBk();
+}
+
+// ---------- 期間の選択 ----------
+function buildPeriod(prefix, def, onChange) {
+  $(prefix + '-period').innerHTML = `
+    <div class="tabs">
+      <label><input type="radio" name="${prefix}-mode" value="day">1日</label>
+      <label><input type="radio" name="${prefix}-mode" value="range">期間</label>
+      <label><input type="radio" name="${prefix}-mode" value="all">全期間</label>
+    </div>
+    <div class="row-gap">
+      <span id="${prefix}-dayBox"><input type="date" id="${prefix}-day"></span>
+      <span id="${prefix}-rangeBox"><input type="date" id="${prefix}-from"> 〜 <input type="date" id="${prefix}-to"></span>
+    </div>`;
+  $(prefix + '-day').value = today();
+  $(prefix + '-from').value = monday();
+  $(prefix + '-to').value = today();
+  $(prefix + '-period').querySelector(`input[value="${def}"]`).checked = true;
+  $(prefix + '-period').querySelectorAll('input').forEach(el => el.addEventListener('change', () => { periodBoxes(prefix); onChange(); }));
+  periodBoxes(prefix);
+}
+const pMode = p => document.querySelector(`input[name="${p}-mode"]:checked`).value;
+function periodBoxes(p) { $(p + '-dayBox').hidden = pMode(p) !== 'day'; $(p + '-rangeBox').hidden = pMode(p) !== 'range'; }
+function pFilter(p) {
+  const m = pMode(p);
+  if (m === 'day') { const d = $(p + '-day').value; return h => h.date === d; }
+  if (m === 'range') { const f = $(p + '-from').value, t = $(p + '-to').value; return h => (!f || h.date >= f) && (!t || h.date <= t); }
+  return () => true;
+}
+function pText(p) {
+  const m = pMode(p);
+  if (m === 'day') return $(p + '-day').value ? longDate($(p + '-day').value) : '日付なし';
+  if (m === 'range') { const f = $(p + '-from').value, t = $(p + '-to').value; return `${f ? longDate(f) : '最初'} 〜 ${t ? longDate(t) : '最後'}`; }
+  return '全期間';
+}
+
+// ---------- ① 児童 ----------
+function addStudents() {
+  const ta = $('studentBulk');
+  let next = db.students.reduce((m, s) => Math.max(m, s.no), 0) + 1;
+  const added = [], skipped = [];
+  ta.value.split(/\r?\n/).forEach(line => {
+    const pieces = line.includes('\t') ? [line.replace(/\t+/g, ' ')] : line.split(/[、,，]/);
+    pieces.forEach(raw => {
+      const text = raw.replace(/\s+/g, ' ').trim();
+      if (!text || /^\d+$/.test(text)) return;
+      let no = null, name = text;
+      const m = text.match(/^(\d+)[\s.．:：)）番]+(.+)$/);
+      if (m) { no = Number(m[1]); name = m[2].trim(); }
+      if (db.students.some(s => s.name === name)) { skipped.push(name); return; }
+      if (no == null) no = next;
+      next = Math.max(next, no + 1);
+      db.students.push({ id: newId(), no, name });
+      added.push(name);
+    });
+  });
+  if (!added.length && !skipped.length) { notify('名前を入力してください。', true); return; }
+  ta.value = '';
+  save();
+  notify(`${added.length}名を登録しました。` + (skipped.length ? `\n同じ名前がすでにあるため登録しなかった児童: ${skipped.join('、')}` : ''));
+}
+async function renameStudent(id) {
+  const s = byId(id); if (!s) return;
+  const v = await ask('新しい名前を入力してください。', '変更する', s.name);
+  const name = (v || '').trim();
+  if (!name || name === s.name) return;
+  if (db.students.some(o => o.name === name)) { notify('同じ名前の児童がすでにいます。', true); return; }
+  s.name = name; save();
+}
+async function deleteStudent(id) {
+  const s = byId(id); if (!s) return;
+  if (!await ask(`児童「${s.name}」を削除しますか？\n（この児童の宿題データも消えます）`, '削除する')) return;
+  db.students = db.students.filter(x => x.id !== id);
+  db.homeworks = db.homeworks.filter(h => h.studentId !== id);
+  save(); notify(`「${s.name}」を削除しました。`);
+}
+function renderStudents() {
+  const list = sorted();
+  if (!list.length) $('studentList').innerHTML = '<p class="muted">登録されている児童はいません。</p>';
+  else {
+    const nos = list.map(s => s.no), dup = new Set(nos.filter((n, i) => nos.indexOf(n) !== i));
+    $('studentList').innerHTML = `<p><strong>登録済児童 (${list.length}名)</strong> <span class="note">番号は直接書きかえられます</span></p>` +
+      (dup.size ? `<p class="yet">出席番号が重複しています: ${[...dup].join('、')}番</p>` : '') +
+      '<div class="students">' + list.map(s => `<div class="stag">
+        <input type="number" min="1" value="${s.no}" data-change="setNo" data-id="${s.id}" aria-label="出席番号">
+        <span class="name">${esc(s.name)}</span>
+        <button class="grey small" data-act="rename" data-id="${s.id}">変更</button>
+        <button class="red small" data-act="delStudent" data-id="${s.id}">削除</button></div>`).join('') + '</div>';
+  }
+  const sel = $('oneStudent'), cur = sel.value;
+  sel.innerHTML = '<option value="">児童を選択</option>' + list.map(s => `<option value="${s.id}">${esc(sLabel(s))}</option>`).join('');
+  sel.value = cur;
+}
+
+// ---------- ② 宿題 ----------
+function addBulk() {
+  const date = $('bulkDate').value, title = $('bulkTitle').value.trim();
+  if (!date || !title) { notify('日付と宿題名を入力してください。', true); return; }
+  if (!db.students.length) { notify('先に児童を登録してください。', true); return; }
+  const pages = readPages('bulkFrom', 'bulkTo'); if (!pages) return;
+  const proto = { date, title, ...pages }, key = hwKey(proto);
+  const targets = db.students.filter(s => !db.homeworks.some(h => h.studentId === s.id && hwKey(h) === key));
+  if (!targets.length) { notify(`${shortDate(date)} の「${hwLabel(proto)}」は全員分すでに登録されています。`, true); return; }
+  targets.forEach(s => db.homeworks.push({ id: newId(), studentId: s.id, submitted: false, ...proto }));
+  ['bulkTitle', 'bulkFrom', 'bulkTo'].forEach(id => { $(id).value = ''; });
+  const skipped = db.students.length - targets.length;
+  save();
+  notify(`${targets.length}名に「${hwLabel(proto)}」を登録しました。` + (skipped ? `\n（すでに登録済みの${skipped}名は追加していません）` : ''));
+}
+function addOne() {
+  const date = $('oneDate').value, sid = Number($('oneStudent').value), title = $('oneTitle').value.trim();
+  if (!date || !sid || !title) { notify('日付・児童・宿題名を入力してください。', true); return; }
+  const pages = readPages('oneFrom', 'oneTo'); if (!pages) return;
+  const proto = { date, title, ...pages };
+  if (db.homeworks.some(h => h.studentId === sid && hwKey(h) === hwKey(proto))) { notify(`この児童には ${shortDate(date)} の「${hwLabel(proto)}」がすでに登録されています。`, true); return; }
+  db.homeworks.push({ id: newId(), studentId: sid, submitted: false, ...proto });
+  ['oneTitle', 'oneFrom', 'oneTo'].forEach(id => { $(id).value = ''; });
+  save(); notify(`「${hwLabel(proto)}」を追加しました。`);
+}
+
+// ---------- 提出の切り替え・削除 ----------
+const findHw = id => db.homeworks.find(h => h.id === id);
+function toggle(id) { const h = findHw(id); if (h) { h.submitted = !h.submitted; save(); } }
+function submit(id) { const h = findHw(id); if (h) { h.submitted = true; save(); } }
+function submitStudentDay(sid, date) { db.homeworks.forEach(h => { if (h.studentId === sid && h.date === date) h.submitted = true; }); save(); }
+async function submitKey(key) {
+  if (!await ask('この宿題を全員「提出済」にしますか？', '全員提出済にする')) return;
+  db.homeworks.forEach(h => { if (hwKey(h) === key) h.submitted = true; }); save();
+}
+async function delHw(id) {
+  const h = findHw(id); if (!h) return;
+  const s = byId(h.studentId);
+  if (!await ask(`${s ? s.name + 'の ' : ''}${shortDate(h.date)}「${hwLabel(h)}」を削除しますか？`, '削除する')) return;
+  db.homeworks = db.homeworks.filter(x => x.id !== id); save();
+}
+async function delKey(key) {
+  const h = db.homeworks.find(x => hwKey(x) === key); if (!h) return;
+  if (!await ask(`${shortDate(h.date)}「${hwLabel(h)}」を全員分削除しますか？`, '削除する')) return;
+  db.homeworks = db.homeworks.filter(x => hwKey(x) !== key); save();
+}
+
+// ---------- ③ 提出チェック ----------
+function setCheckMode(m) {
+  ui.checkMode = m;
+  $('ctlDate').hidden = m !== 'date'; $('ctlHw').hidden = m !== 'hw'; $('ctlTitle').hidden = m !== 'title';
+  renderCheck();
+}
+function renderSelects() {
+  const sel = $('checkHw'), cur = sel.value, groups = new Map();
+  [...db.homeworks].sort((a, b) => -cmpHw(a, b)).forEach(h => { const k = hwKey(h); if (!groups.has(k)) groups.set(k, h); });
+  sel.innerHTML = groups.size ? [...groups].map(([k, h]) => `<option value="${esc(k)}">${esc(shortDate(h.date) + ' ' + hwLabel(h))}</option>`).join('') : '<option value="">（宿題がありません）</option>';
+  if (groups.has(cur)) sel.value = cur;
+  const tSel = $('checkTitle'), curT = tSel.value;
+  const titles = [...new Set(db.homeworks.map(h => h.title))].sort((a, b) => a.localeCompare(b, 'ja'));
+  tSel.innerHTML = titles.length ? titles.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('') : '<option value="">（宿題がありません）</option>';
+  if (titles.includes(curT)) tSel.value = curT;
+}
+function chip(h, o = {}) {
+  const label = (o.date ? shortDate(h.date) + ' ' : '') + (o.pagesOnly ? (pageText(h) || h.title) : hwLabel(h));
+  return `<button class="chip ${h.submitted ? 'ok' : 'ng'}" data-act="toggle" data-id="${h.id}">${h.submitted ? '✓ ' : ''}${esc(label)}</button>`;
+}
+function renderCheck() {
+  $('checkOnlyYet').classList.toggle('on', ui.checkOnlyYet);
+  const c = $('checkBox');
+  if (ui.checkMode === 'date') {
+    const date = $('checkDate').value, hws = db.homeworks.filter(h => h.date === date);
+    if (!hws.length) { c.innerHTML = '<p>この日の宿題データはありません。</p>'; return; }
+    let html = '', n = 0;
+    sorted().forEach(s => {
+      const list = hws.filter(h => h.studentId === s.id).sort(cmpHw);
+      if (!list.length || (ui.checkOnlyYet && list.every(h => h.submitted))) return;
+      n++;
+      html += `<div class="scard"><div class="scard-h"><h4>${esc(sLabel(s))}</h4>
+        <button class="green small" data-act="submitDay" data-id="${s.id}" data-date="${esc(date)}">全提出済</button></div>` +
+        list.map(h => `<div class="item"><div>${esc(hwLabel(h))} <span class="${h.submitted ? 'done' : 'yet'}">${h.submitted ? '✓ 済' : '未'}</span></div>
+          <div style="white-space:nowrap"><button class="grey small" data-act="toggle" data-id="${h.id}">${h.submitted ? '未に戻す' : '提出'}</button>
+          <button class="red small" data-act="delHw" data-id="${h.id}" aria-label="削除">×</button></div></div>`).join('') + '</div>';
+    });
+    c.innerHTML = n ? `<div class="cards">${html}</div>` : '<p>この日の未提出はありません。</p>';
+  } else if (ui.checkMode === 'hw') {
+    const hws = db.homeworks.filter(h => hwKey(h) === $('checkHw').value);
+    if (!hws.length) { c.innerHTML = '<p>宿題が登録されていません。</p>'; return; }
+    const done = hws.filter(h => h.submitted).length;
+    let rows = '';
+    sorted().forEach(s => {
+      const h = hws.find(x => x.studentId === s.id);
+      if (!h || (ui.checkOnlyYet && h.submitted)) return;
+      rows += `<tr><td>${s.no}</td><td>${esc(s.name)}</td><td><button class="chip ${h.submitted ? 'ok' : 'ng'}" data-act="toggle" data-id="${h.id}">${h.submitted ? '✓ 提出済' : '未提出 → 提出'}</button></td></tr>`;
+    });
+    c.innerHTML = `<div class="row-gap count"><strong>提出 ${done} / ${hws.length}人</strong>
+      <button class="green" data-act="submitKey">全員提出済にする</button><button class="red" data-act="delKey">この宿題を全員分削除</button></div>
+      <div class="scroll"><table><thead><tr><th style="width:3.5em">番号</th><th>名前</th><th style="width:10em">状態</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="3">未提出の児童はいません。</td></tr>'}</tbody></table></div>`;
+  } else {
+    const title = $('checkTitle').value, hws = db.homeworks.filter(h => h.title === title);
+    if (!hws.length) { c.innerHTML = '<p>宿題が登録されていません。</p>'; return; }
+    const done = hws.filter(h => h.submitted).length;
+    let html = '', n = 0;
+    sorted().forEach(s => {
+      const list = hws.filter(h => h.studentId === s.id).sort(cmpHw);
+      if (!list.length || (ui.checkOnlyYet && list.every(h => h.submitted))) return;
+      n++;
+      html += `<div class="r"><div class="rn">${esc(sLabel(s))}<small>${list.filter(h => h.submitted).length} / ${list.length}</small></div>
+        <div class="ri">${list.map(h => chip(h, { date: true, pagesOnly: true })).join('')}</div></div>`;
+    });
+    c.innerHTML = `<div class="count"><strong>「${esc(title)}」全${new Set(hws.map(hwKey)).size}回分　提出 ${done} / ${hws.length}件</strong></div>` +
+      (n ? `<div class="rows">${html}</div>` : '<p>未提出の児童はいません。</p>');
+  }
+}
+
+// ---------- ④ 個人別 ----------
+function renderPersonal() {
+  $('prOnlyYet').classList.toggle('on', ui.prOnlyYet);
+  const hws = db.homeworks.filter(pFilter('pr')), total = hws.length, done = hws.filter(h => h.submitted).length;
+  $('prStats').innerHTML = `<strong>${esc(pText('pr'))}</strong>　クラス全体の提出率 <strong>${total ? (done / total * 100).toFixed(1) : 0}%</strong>（${total}件中 ${done}件提出）`;
+  if (!db.students.length) { $('prBox').innerHTML = '<p class="muted">児童が登録されていません。</p>'; return; }
+  const showDate = pMode('pr') !== 'day';
+  let html = '', n = 0;
+  sorted().forEach(s => {
+    const list = hws.filter(h => h.studentId === s.id).sort(cmpHw), sd = list.filter(h => h.submitted).length;
+    if (ui.prOnlyYet && sd === list.length) return;
+    n++;
+    html += `<div class="r"><div class="rn">${esc(sLabel(s))}<small>${sd} / ${list.length}${list.length ? `（${(sd / list.length * 100).toFixed(1)}%）` : ''}</small></div>
+      <div class="ri">${list.length ? list.map(h => chip(h, { date: showDate })).join('') : '<span class="muted">宿題なし</span>'}</div></div>`;
+  });
+  $('prBox').innerHTML = n ? `<div class="rows">${html}</div>` : '<p>この期間に未提出のある児童はいません。</p>';
+}
+function renderTable() {
+  const rows = [...db.homeworks].sort((a, b) => {
+    const sa = byId(a.studentId), sb = byId(b.studentId);
+    return b.date.localeCompare(a.date) || ((sa ? sa.no : 0) - (sb ? sb.no : 0)) || cmpHw(a, b);
+  });
+  $('dataTable').tBodies[0].innerHTML = rows.map(h => {
+    const s = byId(h.studentId);
+    return `<tr><td style="white-space:nowrap">${esc(shortDate(h.date))}</td><td>${s ? s.no : ''}</td><td>${s ? esc(s.name) : '不明'}</td><td>${esc(hwLabel(h))}</td>
+      <td class="${h.submitted ? 'done' : 'yet'}">${h.submitted ? '提出済' : '未提出'}</td><td><button class="red small" data-act="delHw" data-id="${h.id}">削除</button></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">宿題データはありません。</td></tr>';
+}
+
+// ---------- ⑤ 未提出 ----------
+function unGroups() {
+  const inP = pFilter('un'), list = db.homeworks.filter(h => !h.submitted && inP(h)), out = [];
+  sorted().forEach(s => {
+    const mine = list.filter(h => h.studentId === s.id).sort(cmpHw);
+    if (!mine.length) return;
+    const byDate = [];
+    mine.forEach(h => { let g = byDate.find(x => x.date === h.date); if (!g) byDate.push(g = { date: h.date, items: [] }); g.items.push(h); });
+    out.push({ student: s, count: mine.length, byDate });
+  });
+  return out;
+}
+function renderUn() {
+  const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pMode('un') !== 'day';
+  $('unStats').innerHTML = `<strong>${esc(pText('un'))}</strong>　未提出 <strong>${gs.length}名・${count}件</strong>`;
+  $('unBox').innerHTML = !gs.length ? '<p>未提出の宿題はありません。</p>' : '<div class="rows">' + gs.map(g =>
+    `<div class="r"><div class="rn">${esc(sLabel(g.student))}<small>${g.count}件</small></div><div class="ri">` +
+    g.byDate.map(d => (showDate ? `<span class="dl">${esc(shortDate(d.date))}</span>` : '') +
+      d.items.map(h => `<button class="chip ng" data-act="submit" data-id="${h.id}">${esc(hwLabel(h))}<span class="act">提出</span></button>`).join('')).join('') +
+    '</div></div>').join('') + '</div>';
+}
+
+// ---------- 印刷用の画像（A4） ----------
+const FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif';
+const PX = 150 / 25.4; // 1mmあたりの点の数（150dpi）
+function sheet(landscape) {
+  const c = document.createElement('canvas');
+  c.width = Math.round((landscape ? 297 : 210) * PX); c.height = Math.round((landscape ? 210 : 297) * PX);
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = '#000'; x.strokeStyle = '#000'; x.textBaseline = 'alphabetic';
+  return { c, x, W: c.width, H: c.height };
+}
+const font = (x, mm, w) => { x.font = `${w || 400} ${(mm * PX).toFixed(1)}px ${FONT}`; };
+// 言葉（名前や宿題）を途中で切らずに、幅に合わせて行に分ける
+function wrapWords(x, words, width, gap) {
+  const lines = [[]]; let w = 0;
+  words.forEach(t => {
+    const tw = x.measureText(t).width;
+    if (lines[lines.length - 1].length && w + gap + tw > width) { lines.push([]); w = 0; }
+    const line = lines[lines.length - 1];
+    w += (line.length ? gap : 0) + tw; line.push(t);
+  });
+  return lines;
+}
+function listSheets() {
+  const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pMode('un') !== 'day';
+  const M = 12 * PX, colNo = 14 * PX, colName = 44 * PX, fs = 4.4, lineH = fs * 1.55 * PX, padY = 1.8 * PX;
+  const pages = [];
+  let cur = null, y = 0;
+  function newPage() {
+    cur = sheet(false); pages.push(cur);
+    const x = cur.x;
+    font(x, 8, 700); x.fillText('宿題未提出一覧', M, M + 8 * PX);
+    font(x, 3.6); x.fillText(`対象: ${pText('un')}`, M, M + 14 * PX);
+    const r = `未提出 ${gs.length}名・${count}件　作成: ${longDate(today())}`;
+    x.fillText(r, cur.W - M - x.measureText(r).width, M + 14 * PX);
+    y = M + 18 * PX;
+    const hh = lineH + padY * 2;
+    x.fillStyle = '#e6e6e6'; x.fillRect(M, y, cur.W - 2 * M, hh); x.fillStyle = '#000';
+    font(x, fs, 700);
+    x.fillText('番号', M + 2 * PX, y + padY + fs * PX * 1.1);
+    x.fillText('名前', M + colNo + 2 * PX, y + padY + fs * PX * 1.1);
+    x.fillText('未提出の宿題（提出したら☑）', M + colNo + colName + 2 * PX, y + padY + fs * PX * 1.1);
+    box(x, y, hh); y += hh;
+  }
+  function box(x, top, h) {
+    x.lineWidth = Math.max(1, .25 * PX);
+    x.strokeRect(M, top, cur.W - 2 * M, h);
+    [colNo, colNo + colName].forEach(cx => { x.beginPath(); x.moveTo(M + cx, top); x.lineTo(M + cx, top + h); x.stroke(); });
+  }
+  newPage();
+  if (!gs.length) { font(cur.x, 5); cur.x.fillText('未提出の宿題はありません。', M, y + 12 * PX); }
+  gs.forEach(g => {
+    const x = cur.x; font(x, fs);
+    const words = [];
+    g.byDate.forEach(d => d.items.forEach(h => words.push(`□ ${showDate ? shortDate(h.date) + ' ' : ''}${hwLabel(h)}`)));
+    const itemW = cur.W - 2 * M - colNo - colName - 4 * PX;
+    const lines = wrapWords(x, words, itemW, 5 * PX);
+    const nameLines = wrapWords(x, [...g.student.name], colName - 4 * PX, 0);
+    const h = Math.max(lines.length, nameLines.length) * lineH + padY * 2;
+    if (y + h > cur.H - M - 8 * PX) newPage();
+    const X = cur.x; font(X, fs);
+    const base = y + padY + fs * PX * 1.1;
+    const no = String(g.student.no);
+    X.fillText(no, M + colNo / 2 - X.measureText(no).width / 2, base);
+    nameLines.forEach((l, i) => X.fillText(l.join(''), M + colNo + 2 * PX, base + i * lineH));
+    lines.forEach((l, i) => { let lx = M + colNo + colName + 2 * PX; l.forEach(t => { X.fillText(t, lx, base + i * lineH); lx += X.measureText(t).width + 5 * PX; }); });
+    box(X, y, h); y += h;
+  });
+  pages.forEach((p, i) => { font(p.x, 3.2); const t = `${i + 1} / ${pages.length}`; p.x.fillText(t, p.W / 2 - p.x.measureText(t).width / 2, p.H - M + 2 * PX); });
+  return pages.map((p, i) => ({ label: `未提出一覧 ${i + 1}/${pages.length}枚目`, canvas: p.c }));
+}
+function posterSheets() {
+  const inP = pFilter('un'), groups = new Map();
+  db.homeworks.filter(h => !h.submitted && inP(h)).sort(cmpHw).forEach(h => {
+    const k = hwKey(h); if (!groups.has(k)) groups.set(k, { hw: h, students: [] });
+    const s = byId(h.studentId); if (s) groups.get(k).students.push(s);
+  });
+  const out = [];
+  groups.forEach(({ hw, students }) => {
+    students.sort((a, b) => (a.no - b.no) || (a.id - b.id));
+    const p = sheet(true), x = p.x, M = 14 * PX;
+    font(x, 13, 700);
+    const title = hw.title + (pageText(hw) ? '　' + pageText(hw) : '');
+    let ts = 13; while (ts > 7 && x.measureText(title).width > p.W - 2 * M) { ts -= .5; font(x, ts, 700); }
+    x.fillText(title, M, M + ts * PX);
+    font(x, 7); x.fillText(longDate(hw.date), M, M + ts * PX + 10 * PX);
+    const lineY = M + ts * PX + 14 * PX;
+    x.lineWidth = 1.2 * PX; x.beginPath(); x.moveTo(M, lineY); x.lineTo(p.W - M, lineY); x.stroke();
+    font(x, 5.5); x.fillText(`まだ出していない人（${students.length}人）`, M, lineY + 10 * PX);
+    const top = lineY + 14 * PX, avail = p.H - M - top, width = p.W - 2 * M, names = students.map(s => s.name);
+    // 1枚に収まるいちばん大きい文字で名前を並べる（名前の途中では改行しない）
+    let fs = 16, lines;
+    for (; fs >= 4; fs -= .5) {
+      font(x, fs, 500); lines = wrapWords(x, names, width, fs * 1.2 * PX);
+      if (lines.length * fs * 1.6 * PX <= avail) break;
+    }
+    font(x, fs, 500);
+    lines.forEach((l, i) => { let lx = M; l.forEach(t => { x.fillText(t, lx, top + fs * PX + i * fs * 1.6 * PX); lx += x.measureText(t).width + fs * 1.2 * PX; }); });
+    out.push({ label: `${shortDate(hw.date)} ${hwLabel(hw)}（${students.length}人）`, canvas: p.c });
+  });
+  return out;
+}
+async function showImages(list) {
+  if (!list.length) { notify('未提出の宿題はありません。', true); return; }
+  const box = $('imgList');
+  box.innerHTML = '<p class="muted" style="text-align:center;padding:30px 0">画像を準備しています…</p>';
+  $('imgOverlay').hidden = false;
+  const figs = [];
+  for (const it of list) {
+    const fig = document.createElement('figure'), cap = document.createElement('figcaption'), img = document.createElement('img');
+    cap.textContent = it.label; img.alt = it.label; img.src = it.canvas.toDataURL('image/jpeg', 0.92);
+    try { await img.decode(); } catch (e) {}
+    fig.append(cap, img); figs.push(fig);
+  }
+  box.innerHTML = ''; figs.forEach(f => box.appendChild(f));
+}
+['imgClose', 'imgClose2'].forEach(id => $(id).addEventListener('click', () => { $('imgOverlay').hidden = true; $('imgList').innerHTML = ''; }));
+
+// ---------- ⑥ バックアップ（文字をコピーして残す） ----------
+let dl = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+const backupText = () => JSON.stringify({ app: '宿題チェッカー', version: 1, exportedAt: new Date().toISOString(), db });
+function markBackup() { store(BK_KEY, today()); renderBk(); }
+function renderBk() {
+  const last = load(BK_KEY);
+  const days = last ? Math.round((parseYmd(today()) - parseYmd(last)) / 864e5) : null;
+  $('bkLast').innerHTML = last ? `最後のバックアップ: <strong>${esc(longDate(last))}</strong>（${days === 0 ? '今日' : days + '日前'}）` : 'まだバックアップを取っていません。';
+  const need = db.students.length && (days == null || days >= 7);
+  $('bkWarn').hidden = !need;
+  if (need) $('bkWarn').textContent = last ? `最後のバックアップから${days}日たちました。⑥でバックアップを取ってください。` : 'まだバックアップがありません。⑥でバックアップを取ってください。';
+}
+function openBk(out) {
+  $('bkTitle').textContent = out ? 'バックアップを取る' : 'バックアップから戻す';
+  $('bkHow').textContent = out
+    ? '下の文字が、今のデータ全部です。「コピーする」を押して、メモなど学校で決められた場所に貼り付けて残してください。'
+    : 'バックアップで残しておいた文字を、下の欄に貼り付けて「この内容で戻す」を押してください。バックアップのファイルがある場合は「ファイルを選ぶ」からも戻せます。';
+  $('bkText').value = out ? backupText() : '';
+  $('bkText').readOnly = out;
+  $('bkOutBtns').hidden = !out; $('bkInBtns').hidden = out;
+  $('bkFile').hidden = !(out && dl);
+  $('bkOverlay').hidden = false;
+}
+$('bkClose').addEventListener('click', () => { $('bkOverlay').hidden = true; $('bkText').value = ''; });
+$('bkSelect').addEventListener('click', () => { const t = $('bkText'); t.focus(); t.select(); t.setSelectionRange(0, t.value.length); });
+$('bkCopy').addEventListener('click', async () => {
+  const t = $('bkText');
+  let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) {
+    try { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+  }
+  if (ok) { markBackup(); notify('コピーしました。メモなどに貼り付けて残してください。'); }
+  else { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); notify('自動でコピーできませんでした。選ばれた文字を長押しして「コピー」を選んでください。', true); markBackup(); }
+});
+$('bkFile').addEventListener('click', async () => {
+  if (!dl) return;
+  try { await dl.save({ filename: `宿題チェッカー_バックアップ_${today()}.json`, data: $('bkText').value }); markBackup(); notify('ファイルで保存しました。'); }
+  catch (e) { if (!e || e.code !== 'declined') notify('ファイルで保存できませんでした。「コピーする」を使ってください。', true); }
+});
+$('bkPick').addEventListener('click', () => $('bkFileIn').click());
+$('bkFileIn').addEventListener('change', () => {
+  const f = $('bkFileIn').files[0]; $('bkFileIn').value = '';
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { $('bkText').value = r.result; restore(); };
+  r.readAsText(f);
+});
+$('bkLoad').addEventListener('click', restore);
+async function restore() {
+  let data;
+  try { data = JSON.parse($('bkText').value.trim()); } catch (e) { notify('読み取れませんでした。バックアップの文字を最初から最後まで全部貼り付けてください。', true); return; }
+  const d = data && data.db;
+  const ok = d && Array.isArray(d.students) && Array.isArray(d.homeworks) &&
+    d.students.every(s => typeof s.id === 'number' && typeof s.name === 'string') &&
+    d.homeworks.every(h => typeof h.id === 'number' && typeof h.studentId === 'number' && typeof h.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.date));
+  if (!ok) { notify('宿題チェッカーのバックアップではないようです。', true); return; }
+  const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '不明';
+  if (!await ask(`バックアップ（${when} 作成、児童${d.students.length}名・宿題${d.homeworks.length}件）に戻します。\n今入っているデータは、このバックアップの内容に置きかわります。`, '置きかえて戻す')) return;
+  d.students.forEach((s, i) => { if (s.no == null) s.no = i + 1; });
+  d.homeworks.forEach(h => { if (h.pageFrom == null) h.pageFrom = ''; if (h.pageTo == null) h.pageTo = ''; h.submitted = !!h.submitted; });
+  db = { students: d.students, homeworks: d.homeworks };
+  $('bkOverlay').hidden = true; $('bkText').value = '';
+  save(); notify('バックアップから戻しました。');
+}
+
+// ---------- ボタンのはたらき ----------
+const ACTS = {
+  addStudents, addBulk, addOne,
+  rename: el => renameStudent(+el.dataset.id),
+  delStudent: el => deleteStudent(+el.dataset.id),
+  toggle: el => toggle(+el.dataset.id),
+  submit: el => submit(+el.dataset.id),
+  delHw: el => delHw(+el.dataset.id),
+  submitDay: el => submitStudentDay(+el.dataset.id, el.dataset.date),
+  submitKey: () => submitKey($('checkHw').value),
+  delKey: () => delKey($('checkHw').value),
+  flag: el => { ui[el.dataset.flag] = !ui[el.dataset.flag]; renderAll(); },
+  imgList: () => showImages(listSheets()),
+  imgPoster: () => showImages(posterSheets()),
+  bkOut: () => openBk(true),
+  bkIn: () => openBk(false)
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el && ACTS[el.dataset.act]) ACTS[el.dataset.act](el);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.change === 'setNo') {
+    const s = byId(+el.dataset.id), n = Number(el.value);
+    if (!s || !Number.isInteger(n) || n < 1) { renderStudents(); return; }
+    s.no = n; save();
+  }
+});
+document.querySelectorAll('input[name="checkMode"]').forEach(r => r.addEventListener('change', () => setCheckMode(r.value)));
+['checkDate', 'checkHw', 'checkTitle'].forEach(id => $(id).addEventListener('change', renderCheck));
+
+// ---------- 起動 ----------
+if (load('__probe') === null && !canStore) $('storeWarn').hidden = false;
+else { store('__probe', '1'); if (!canStore) $('storeWarn').hidden = false; }
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+['bulkDate', 'oneDate', 'checkDate'].forEach(id => { $(id).value = today(); });
+buildPeriod('pr', 'range', renderPersonal);
+buildPeriod('un', 'day', renderUn);
+renderAll();
+}
+</script>
