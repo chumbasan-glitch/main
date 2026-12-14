@@ -1,5 +1,5 @@
 <title>宿題チェッカー</title>
-<meta name="claude:search" content="A homework submission checker for an elementary school class. Register the class roster, add homework with page ranges for everyone at once, tick off who handed it in by date or by assignment, and see each child's homework in a row with unsubmitted items in red. It makes A4 images of the missing-homework list and a classroom poster of who still owes it, and keeps a copy-and-paste backup. Data stays in this browser only.">
+<meta name="claude:search" content="A homework submission checker for an elementary school class. Register the class roster, add homework with page ranges for everyone at once, tick off who handed it in by date or by assignment, and see each child's homework in a row with unsubmitted items in red. It makes one-page A4 images of the missing-homework list and a ○/blank submission table, plus a classroom poster of who still owes it, and starts with a paste-in backup restore and ends with a copy-out backup. Data stays in this browser only.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* VOICE work: a plain class tool for a teacher, used on an iPad every morning
@@ -70,8 +70,13 @@ th{background:#f1f3f5}
 .count{font-size:16px;margin:6px 0}
 details summary{cursor:pointer;font-weight:700}
 .warn{background:#fdecea;border:1px solid var(--red);color:var(--red-d);padding:10px 12px;border-radius:8px;margin-bottom:14px;font-weight:700}
+.start{background:#e9f7ef;border:2px solid var(--green)}
+.start h2{color:var(--green-d)}
+button.big{font-size:18px;padding:12px 22px;min-height:52px}
+#dirtyBar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff4d6;border-top:2px solid #e0a800;padding:10px max(4vw,16px);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:700}
+#dirtyBar button{margin:0}
 .ok-box{background:#e7f6ed;border:1px solid var(--green);color:var(--green-d)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 32px));background:#263238;color:#fff;padding:12px 16px;border-radius:10px;z-index:60;white-space:pre-line;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));width:min(560px,calc(100% - 32px));background:#263238;color:#fff;padding:12px 16px;border-radius:10px;z-index:60;white-space:pre-line;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #toast.bad{background:var(--red-d)}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 #askOverlay{z-index:70}
@@ -90,7 +95,13 @@ details summary{cursor:pointer;font-weight:700}
 <div class="wrap">
   <h1>宿題チェッカー</h1>
   <div id="storeWarn" class="warn" hidden>この画面ではデータを保存できません。プライベートブラウズになっていないか確かめてください。閉じると入力した内容は消えます。</div>
-  <div id="bkWarn" class="warn" hidden></div>
+
+  <div class="card start">
+    <h2>はじめに：バックアップから戻す</h2>
+    <p class="note">このiPadでは、アプリを閉じるとデータが消えます。使い始めに、メモに残しておいたバックアップを貼り付けて戻してください。</p>
+    <button class="green big" data-act="bkIn">バックアップから戻す</button>
+    <p id="bkState" class="count"></p>
+  </div>
 
   <div class="card">
     <h2>① 児童名の登録</h2>
@@ -151,27 +162,28 @@ details summary{cursor:pointer;font-weight:700}
     <h2>⑤ 未提出一覧</h2>
     <div id="un-period"></div>
     <div class="row-gap">
-      <button data-act="imgList">印刷用の画像を出す（一覧・A4縦）</button>
-      <button class="green" data-act="imgPoster">掲示用の画像を出す（A4横・宿題ごとに1枚）</button>
+      <button data-act="imgList">未提出一覧の画像（A4・1枚）</button>
+      <button data-act="imgTable">提出状況の表（○×）の画像（A4・1枚）</button>
+      <button class="green" data-act="imgPoster">掲示用の画像（A4横・宿題ごとに1枚）</button>
     </div>
     <div id="unStats" class="count"></div>
-    <p class="note">「提出」を押すと提出済になり、一覧から消えます。</p>
+    <p class="note">画像は、上で選んだ日（期間）の分を作ります。「提出」を押すと提出済になり、一覧から消えます。</p>
     <div id="unBox"></div>
   </div>
 
-  <div class="card">
-    <h2>⑥ データのバックアップ</h2>
-    <p class="note">データはこのiPad（このブラウザ）の中だけに保存されていて、外へは送りません。ブラウザのデータが消えることがあるので、ときどきバックアップを取ってください。</p>
+  <div class="card start">
+    <h2>おわりに：バックアップを取る</h2>
+    <p class="note">使い終わったら、バックアップを取ってメモに貼り付けてください。データはこのiPadの中だけで扱い、外へは送りません。</p>
     <p id="bkLast" class="count"></p>
     <div class="row-gap">
-      <button data-act="bkOut">バックアップを取る</button>
-      <button class="grey" data-act="bkIn">バックアップから戻す</button>
+      <button class="green big" data-act="bkOut">バックアップを取る</button>
     </div>
     <p class="note">バックアップには児童名が入っています。貼り付けて残す場所は、学校の個人情報の決まりに合ったところにしてください。</p>
   </div>
 </div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="dirtyBar" hidden>まだバックアップしていない変更があります <button class="green" data-act="bkOut">バックアップを取る</button></div>
 
 <div class="overlay" id="askOverlay" hidden>
   <div class="box" style="max-width:480px">
@@ -205,7 +217,8 @@ details summary{cursor:pointer;font-weight:700}
 <script>
 {
 const $ = id => document.getElementById(id);
-const KEY = 'hw_app_db', BK_KEY = 'hw_app_last_backup';
+const KEY = 'hw_app_db';
+let dirty = false, lastBk = null, restoredAt = null;
 let canStore = true;
 function load(k) { try { return localStorage.getItem(k); } catch (e) { canStore = false; return null; } }
 function store(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { canStore = false; $('storeWarn').hidden = false; return false; } }
@@ -282,6 +295,7 @@ function readPages(fId, tId) {
 
 function save() {
   store(KEY, JSON.stringify(db));
+  dirty = true;
   renderAll();
 }
 function renderAll() {
@@ -572,51 +586,151 @@ function wrapWords(x, words, width, gap) {
 }
 function listSheets() {
   const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pMode('un') !== 'day';
-  const M = 12 * PX, colNo = 14 * PX, colName = 44 * PX, fs = 4.4, lineH = fs * 1.55 * PX, padY = 1.8 * PX;
-  const pages = [];
-  let cur = null, y = 0;
-  function newPage() {
-    cur = sheet(false); pages.push(cur);
-    const x = cur.x;
-    font(x, 8, 700); x.fillText('宿題未提出一覧', M, M + 8 * PX);
-    font(x, 3.6); x.fillText(`対象: ${pText('un')}`, M, M + 14 * PX);
-    const r = `未提出 ${gs.length}名・${count}件　作成: ${longDate(today())}`;
-    x.fillText(r, cur.W - M - x.measureText(r).width, M + 14 * PX);
-    y = M + 18 * PX;
-    const hh = lineH + padY * 2;
-    x.fillStyle = '#e6e6e6'; x.fillRect(M, y, cur.W - 2 * M, hh); x.fillStyle = '#000';
-    font(x, fs, 700);
-    x.fillText('番号', M + 2 * PX, y + padY + fs * PX * 1.1);
-    x.fillText('名前', M + colNo + 2 * PX, y + padY + fs * PX * 1.1);
-    x.fillText('未提出の宿題（提出したら☑）', M + colNo + colName + 2 * PX, y + padY + fs * PX * 1.1);
-    box(x, y, hh); y += hh;
-  }
-  function box(x, top, h) {
-    x.lineWidth = Math.max(1, .25 * PX);
-    x.strokeRect(M, top, cur.W - 2 * M, h);
-    [colNo, colNo + colName].forEach(cx => { x.beginPath(); x.moveTo(M + cx, top); x.lineTo(M + cx, top + h); x.stroke(); });
-  }
-  newPage();
-  if (!gs.length) { font(cur.x, 5); cur.x.fillText('未提出の宿題はありません。', M, y + 12 * PX); }
-  gs.forEach(g => {
-    const x = cur.x; font(x, fs);
+  const p = sheet(false), x = p.x, M = 12 * PX;
+  font(x, 8, 700); x.fillText('宿題未提出一覧', M, M + 8 * PX);
+  font(x, 3.6); x.fillText(`対象: ${pText('un')}`, M, M + 14 * PX);
+  const meta = `未提出 ${gs.length}名・${count}件　作成: ${longDate(today())}`;
+  x.fillText(meta, p.W - M - x.measureText(meta).width, M + 14 * PX);
+  const top = M + 18 * PX, avail = p.H - M - top, tableW = p.W - 2 * M;
+  if (!gs.length) { font(x, 5); x.fillText('未提出の宿題はありません。', M, top + 12 * PX); return [{ label: '未提出一覧', canvas: p.c }]; }
+  // 1枚に収まるいちばん大きい文字の大きさを探す
+  let fs = 4.4, plan;
+  for (; fs > 1.6; fs -= .1) { plan = planList(x, gs, fs, showDate, tableW); if (plan.total <= avail) break; }
+  const { colNo, colName, lineH, padY, rows, headH } = plan;
+  const box = (t, h) => {
+    x.lineWidth = Math.max(1, .25 * PX); x.strokeRect(M, t, tableW, h);
+    [colNo, colNo + colName].forEach(cx => { x.beginPath(); x.moveTo(M + cx, t); x.lineTo(M + cx, t + h); x.stroke(); });
+  };
+  let y = top;
+  x.fillStyle = '#e6e6e6'; x.fillRect(M, y, tableW, headH); x.fillStyle = '#000';
+  font(x, fs, 700);
+  const hb = y + padY + fs * PX * 1.1;
+  x.fillText('番号', M + 1.2 * PX, hb); x.fillText('名前', M + colNo + 1.5 * PX, hb);
+  x.fillText('未提出の宿題（提出したら☑）', M + colNo + colName + 1.5 * PX, hb);
+  box(y, headH); y += headH;
+  font(x, fs);
+  rows.forEach(rw => {
+    const base = y + padY + fs * PX * 1.1, no = String(rw.g.student.no);
+    x.fillText(no, M + colNo / 2 - x.measureText(no).width / 2, base);
+    rw.nameLines.forEach((l, i) => x.fillText(l.join(''), M + colNo + 1.5 * PX, base + i * lineH));
+    rw.lines.forEach((l, i) => { let lx = M + colNo + colName + 1.5 * PX; l.forEach(t => { x.fillText(t, lx, base + i * lineH); lx += x.measureText(t).width + fs * 1.1 * PX; }); });
+    box(y, rw.h); y += rw.h;
+  });
+  if (plan.total > avail) notify('件数が多いため、文字がとても小さくなっています。期間を短くすると見やすくなります。', true);
+  return [{ label: '未提出一覧（A4・1枚）', canvas: p.c }];
+}
+function planList(x, gs, fs, showDate, tableW) {
+  font(x, fs);
+  const colNo = Math.max(x.measureText('番号').width, x.measureText('99').width) + 3 * PX;
+  const maxName = Math.max(...gs.map(g => x.measureText(g.student.name).width), x.measureText('名前').width);
+  const colName = Math.min(maxName + 3 * PX, tableW * .28);
+  const lineH = fs * 1.45 * PX, padY = fs * .35 * PX, itemW = tableW - colNo - colName - 3 * PX;
+  const headH = lineH + padY * 2;
+  let total = headH;
+  const rows = gs.map(g => {
     const words = [];
     g.byDate.forEach(d => d.items.forEach(h => words.push(`□ ${showDate ? shortDate(h.date) + ' ' : ''}${hwLabel(h)}`)));
-    const itemW = cur.W - 2 * M - colNo - colName - 4 * PX;
-    const lines = wrapWords(x, words, itemW, 5 * PX);
-    const nameLines = wrapWords(x, [...g.student.name], colName - 4 * PX, 0);
+    const lines = wrapWords(x, words, itemW, fs * 1.1 * PX);
+    const nameLines = wrapWords(x, [...g.student.name], colName - 3 * PX, 0);
     const h = Math.max(lines.length, nameLines.length) * lineH + padY * 2;
-    if (y + h > cur.H - M - 8 * PX) newPage();
-    const X = cur.x; font(X, fs);
-    const base = y + padY + fs * PX * 1.1;
-    const no = String(g.student.no);
-    X.fillText(no, M + colNo / 2 - X.measureText(no).width / 2, base);
-    nameLines.forEach((l, i) => X.fillText(l.join(''), M + colNo + 2 * PX, base + i * lineH));
-    lines.forEach((l, i) => { let lx = M + colNo + colName + 2 * PX; l.forEach(t => { X.fillText(t, lx, base + i * lineH); lx += X.measureText(t).width + 5 * PX; }); });
-    box(X, y, h); y += h;
+    total += h;
+    return { g, lines, nameLines, h };
   });
-  pages.forEach((p, i) => { font(p.x, 3.2); const t = `${i + 1} / ${pages.length}`; p.x.fillText(t, p.W / 2 - p.x.measureText(t).width / 2, p.H - M + 2 * PX); });
-  return pages.map((p, i) => ({ label: `未提出一覧 ${i + 1}/${pages.length}枚目`, canvas: p.c }));
+  return { colNo, colName, lineH, padY, rows, headH, total };
+}
+// 表の見出し用：ページは「P37まで」の書き方
+function pageUntil(h) {
+  if (h.pageFrom === '' && h.pageTo === '') return '';
+  if (h.pageTo !== '' && h.pageTo !== h.pageFrom) return `P${h.pageTo}まで`;
+  return `P${h.pageFrom !== '' ? h.pageFrom : h.pageTo}`;
+}
+// 縦書きで1文字ずつ書く（数字は2けたまで横に並べる）
+const ROT = new Set([...'ー〜~-－―…()（）「」']);
+const vTokens = t => t.match(/\d{1,2}|./gu) || [];
+function drawVertical(x, text, cx, top, size) {
+  let y = top;
+  vTokens(text).forEach(tk => {
+    const mid = y + size * PX * .5;
+    x.save(); x.translate(cx, mid);
+    if (ROT.has(tk)) x.rotate(Math.PI / 2);
+    const w = x.measureText(tk).width, maxW = size * PX * .95;
+    if (w > maxW) x.scale(maxW / w, 1);
+    x.textBaseline = 'middle'; x.fillText(tk, -w / 2, 0);
+    x.restore();
+    y += size * PX * 1.02;
+  });
+}
+function tableSheets() {
+  const inP = pFilter('un'), cols = [], seen = new Map();
+  db.homeworks.filter(inP).sort(cmpHw).forEach(h => {
+    const k = hwKey(h);
+    if (!seen.has(k)) { seen.set(k, cols.length); cols.push({ h, label: `${+h.date.slice(5, 7)}月${+h.date.slice(8)}日 ${h.title}${pageUntil(h) ? ' ' + pageUntil(h) : ''}`, byStudent: new Map() }); }
+    cols[seen.get(k)].byStudent.set(h.studentId, h);
+  });
+  const students = sorted();
+  if (!cols.length || !students.length) return [];
+  const land = cols.length > 14, p = sheet(land), x = p.x, M = 10 * PX;
+  font(x, 7, 700); x.fillText('宿題提出状況', M, M + 7 * PX);
+  font(x, 3.4); x.fillText(`対象: ${pText('un')}　○ 提出　空欄 未提出　－ 出していない宿題`, M, M + 12.5 * PX);
+  const meta = `作成: ${longDate(today())}`;
+  x.fillText(meta, p.W - M - x.measureText(meta).width, M + 12.5 * PX);
+  const top = M + 16 * PX, avail = p.H - M - top, tableW = p.W - 2 * M, n = students.length;
+  const maxChars = Math.max(...cols.map(c => vTokens(c.label).length));
+  let fs = 4.4, L;
+  for (; fs > 1.6; fs -= .1) {
+    font(x, fs);
+    const colNo = x.measureText('番号').width + 2 * PX;
+    const colName = Math.min(Math.max(...students.map(s => x.measureText(s.name).width), x.measureText('提出人数').width) + 3 * PX, tableW * .25);
+    const colCnt = x.measureText('未提出').width + 2 * PX;
+    const colW = (tableW - colNo - colName - colCnt) / cols.length;
+    const hs = Math.min(fs, colW / PX * .8);
+    const headH = Math.min(maxChars * hs * 1.02 * PX + 2 * PX, avail * .4);
+    const rowH = fs * 1.6 * PX;
+    L = { colNo, colName, colCnt, colW, hs: Math.min(hs, (headH - 2 * PX) / (maxChars * 1.02 * PX)), headH, rowH };
+    if (headH + (n + 1) * rowH <= avail && colW >= 2.2 * PX) break;
+  }
+  const { colNo, colName, colCnt, colW, hs, headH, rowH } = L;
+  const xs = [M, M + colNo, M + colNo + colName];
+  cols.forEach((c, i) => xs.push(M + colNo + colName + colW * (i + 1)));
+  const right = M + tableW, bottom = top + headH + (n + 1) * rowH;
+  // 見出し
+  x.fillStyle = '#e6e6e6'; x.fillRect(M, top, tableW, headH); x.fillRect(M, bottom - rowH, tableW, rowH); x.fillStyle = '#000';
+  font(x, fs, 700);
+  const mid = (a, b, t, yy) => x.fillText(t, (a + b) / 2 - x.measureText(t).width / 2, yy);
+  mid(xs[0], xs[1], '番号', top + headH - 2 * PX); x.fillText('名前', xs[1] + 1.5 * PX, top + headH - 2 * PX); mid(right - colCnt, right, '未提出', top + headH - 2 * PX);
+  font(x, hs, 500);
+  cols.forEach((c, i) => drawVertical(x, c.label, xs[3 + i] - colW / 2, top + 1 * PX, hs));
+  // 中身
+  const mark = Math.min(fs, colW / PX * .8);
+  students.forEach((s, r) => {
+    const yb = top + headH + r * rowH + rowH * .5;
+    font(x, fs); x.textBaseline = 'middle';
+    mid(xs[0], xs[1], String(s.no), yb); x.fillText(s.name, xs[1] + 1.5 * PX, yb);
+    let yet = 0;
+    font(x, mark, 700);
+    cols.forEach((c, i) => {
+      const h = c.byStudent.get(s.id);
+      if (h && !h.submitted) yet++;
+      if (h) { if (h.submitted) mid(xs[2 + i], xs[3 + i], '○', yb); }
+      else { x.fillStyle = '#888'; mid(xs[2 + i], xs[3 + i], '－', yb); x.fillStyle = '#000'; }
+    });
+    font(x, fs, 700); mid(right - colCnt, right, String(yet), yb);
+    x.textBaseline = 'alphabetic';
+  });
+  // 提出人数の行
+  const fb = bottom - rowH * .5;
+  x.textBaseline = 'middle'; font(x, fs, 700); x.fillText('提出人数', xs[1] + 1.5 * PX, fb);
+  font(x, Math.min(fs, colW / PX * .55), 700);
+  cols.forEach((c, i) => mid(xs[2 + i], xs[3 + i], String([...c.byStudent.values()].filter(h => h.submitted).length), fb));
+  x.textBaseline = 'alphabetic';
+  // 罫線
+  x.lineWidth = Math.max(1, .2 * PX);
+  x.strokeRect(M, top, tableW, bottom - top);
+  for (let r = 0; r <= n + 1; r++) { const yy = top + headH + r * rowH; x.lineWidth = (r === 0 || r === n) ? Math.max(1, .4 * PX) : (r % 5 === 0 ? Math.max(1, .3 * PX) : Math.max(1, .15 * PX)); x.beginPath(); x.moveTo(M, yy); x.lineTo(right, yy); x.stroke(); }
+  x.lineWidth = Math.max(1, .2 * PX);
+  [...xs.slice(1), right - colCnt].forEach(xx => { x.beginPath(); x.moveTo(xx, top); x.lineTo(xx, bottom); x.stroke(); });
+  if (colW < 2.2 * PX || headH + (n + 1) * rowH > avail) notify('宿題が多いため、とても小さくなっています。期間を短くすると見やすくなります。', true);
+  return [{ label: `提出状況の表（${cols.length}件の宿題・A4${land ? '横' : '縦'}・1枚）`, canvas: p.c }];
 }
 function posterSheets() {
   const inP = pFilter('un'), groups = new Map();
@@ -650,7 +764,7 @@ function posterSheets() {
   return out;
 }
 async function showImages(list) {
-  if (!list.length) { notify('未提出の宿題はありません。', true); return; }
+  if (!list.length) { notify('この日（期間）の宿題はありません。', true); return; }
   const box = $('imgList');
   box.innerHTML = '<p class="muted" style="text-align:center;padding:30px 0">画像を準備しています…</p>';
   $('imgOverlay').hidden = false;
@@ -669,14 +783,13 @@ async function showImages(list) {
 let dl = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
 const backupText = () => JSON.stringify({ app: '宿題チェッカー', version: 1, exportedAt: new Date().toISOString(), db });
-function markBackup() { store(BK_KEY, today()); renderBk(); }
+const hm = d => `${d.getHours()}:${pad(d.getMinutes())}`;
+function markBackup() { dirty = false; lastBk = new Date(); renderBk(); }
 function renderBk() {
-  const last = load(BK_KEY);
-  const days = last ? Math.round((parseYmd(today()) - parseYmd(last)) / 864e5) : null;
-  $('bkLast').innerHTML = last ? `最後のバックアップ: <strong>${esc(longDate(last))}</strong>（${days === 0 ? '今日' : days + '日前'}）` : 'まだバックアップを取っていません。';
-  const need = db.students.length && (days == null || days >= 7);
-  $('bkWarn').hidden = !need;
-  if (need) $('bkWarn').textContent = last ? `最後のバックアップから${days}日たちました。⑥でバックアップを取ってください。` : 'まだバックアップがありません。⑥でバックアップを取ってください。';
+  $('bkState').textContent = restoredAt ? `${hm(restoredAt)} にバックアップから戻しました（児童${db.students.length}名・宿題${db.homeworks.length}件）。` :
+    db.students.length ? `今のデータ：児童${db.students.length}名・宿題${db.homeworks.length}件` : 'まだデータがありません。前回のバックアップがあれば、ここから戻してください。';
+  $('bkLast').textContent = lastBk ? `${hm(lastBk)} にバックアップを取りました。` + (dirty ? 'そのあと変更があります。' : '') : 'この画面を開いてから、まだバックアップを取っていません。';
+  $('dirtyBar').hidden = !dirty;
 }
 function openBk(out) {
   $('bkTitle').textContent = out ? 'バックアップを取る' : 'バックアップから戻す';
@@ -728,7 +841,8 @@ async function restore() {
   d.homeworks.forEach(h => { if (h.pageFrom == null) h.pageFrom = ''; if (h.pageTo == null) h.pageTo = ''; h.submitted = !!h.submitted; });
   db = { students: d.students, homeworks: d.homeworks };
   $('bkOverlay').hidden = true; $('bkText').value = '';
-  save(); notify('バックアップから戻しました。');
+  save(); dirty = false; restoredAt = new Date(); renderBk();
+  notify('バックアップから戻しました。');
 }
 
 // ---------- ボタンのはたらき ----------
@@ -744,6 +858,7 @@ const ACTS = {
   delKey: () => delKey($('checkHw').value),
   flag: el => { ui[el.dataset.flag] = !ui[el.dataset.flag]; renderAll(); },
   imgList: () => showImages(listSheets()),
+  imgTable: () => showImages(tableSheets()),
   imgPoster: () => showImages(posterSheets()),
   bkOut: () => openBk(true),
   bkIn: () => openBk(false)
