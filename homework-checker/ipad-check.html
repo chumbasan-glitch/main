@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 外部との通信をすべて禁止 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="宿題チェック確認">
+  <title>宿題チェッカー iPad確認</title>
+  <style>
+    body { font-family: sans-serif; margin: 16px; background: #f5f5f5; color: #333; line-height: 1.6; }
+    h1 { font-size: 22px; color: #2c3e50; }
+    .card { background: #fff; padding: 14px; margin-bottom: 14px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .card h2 { font-size: 17px; margin: 0 0 6px; color: #2c3e50; }
+    .result { font-weight: bold; margin-top: 6px; }
+    .ok { color: #1e8449; }
+    .ng { color: #c0392b; }
+    .wait { color: #b9770e; }
+    button, .btn { display: inline-block; padding: 10px 14px; font-size: 15px; background: #3498db; color: #fff; border: none; border-radius: 6px; text-decoration: none; margin: 4px 4px 4px 0; cursor: pointer; }
+    .note { font-size: 13px; color: #666; }
+    #print-only { display: none; }
+    @media print {
+      body > *:not(#print-only) { display: none !important; }
+      #print-only { display: block; font-size: 28pt; }
+    }
+  </style>
+</head>
+<body>
+  <h1>宿題チェッカー iPad確認ページ</h1>
+  <p class="note">学校のiPadで宿題チェッカーが使えるかを、上から順に確かめます。このページは通信をしません。結果を見て、×があれば教えてください。</p>
+
+  <div class="card">
+    <h2>1. このページが開けたか</h2>
+    <div class="result ok">○ 開けました（学校のネットからこのページを見られます）</div>
+  </div>
+
+  <div class="card">
+    <h2>2. データが保存できるか</h2>
+    <div id="r-save" class="result"></div>
+    <p class="note">このページを一度閉じて、もう一度開いても「前回の記録」が出れば○です。</p>
+  </div>
+
+  <div class="card">
+    <h2>3. データを消されにくくできるか</h2>
+    <div id="r-persist" class="result wait">確認中…</div>
+  </div>
+
+  <div class="card">
+    <h2>4. ホーム画面から開いているか</h2>
+    <div id="r-home" class="result"></div>
+    <p class="note">共有ボタン（□に↑）→「ホーム画面に追加」で追加し、ホーム画面のアイコンから開くと○になります。宿題チェッカーはホーム画面から開いて使うのがおすすめです。</p>
+  </div>
+
+  <div class="card">
+    <h2>5. ファイルを保存できるか（バックアップの書き出し）</h2>
+    <button onclick="testDownload()">テスト用ファイルを保存する</button>
+    <div id="r-dl" class="result"></div>
+    <p class="note">「ダウンロード」の確認が出たら保存します。「ファイル」アプリの「ダウンロード」に「iPad確認テスト.json」ができていれば○です。</p>
+  </div>
+
+  <div class="card">
+    <h2>6. ファイルを読み込めるか（バックアップの読み込み）</h2>
+    <button onclick="document.getElementById('file').click()">ファイルを選ぶ</button>
+    <input type="file" id="file" accept=".json,application/json" style="display:none" onchange="testRead(this)">
+    <div id="r-read" class="result"></div>
+    <p class="note">5で保存した「iPad確認テスト.json」を選んでください。</p>
+  </div>
+
+  <div class="card">
+    <h2>7. 印刷できるか</h2>
+    <button onclick="window.print()">印刷のテスト</button>
+    <p class="note">印刷の画面に「印刷テスト」とだけ大きく出れば○です（実際に印刷しなくてもかまいません）。</p>
+  </div>
+
+  <div class="card">
+    <h2>ここまで○なら</h2>
+    <a class="btn" href="./">宿題チェッカーを開く</a>
+    <a class="btn" href="testdata-33.json" download="宿題チェッカー_テストデータ33人.json">33人のテストデータを保存</a>
+    <p class="note">テストデータを保存したら、宿題チェッカーの「⑥ バックアップを読み込む」で選ぶと、33人分の架空のデータで試せます。</p>
+  </div>
+
+  <div id="print-only">印刷テスト<br><span style="font-size:14pt">宿題チェッカー iPad確認ページ</span></div>
+
+<script>
+  const KEY = 'hw_ipad_check';
+  function set(id, ok, text) {
+    const el = document.getElementById(id);
+    el.className = 'result ' + (ok === true ? 'ok' : ok === false ? 'ng' : 'wait');
+    el.textContent = (ok === true ? '○ ' : ok === false ? '× ' : '') + text;
+  }
+  function now() { return new Date().toLocaleString('ja-JP'); }
+
+  // 2. 保存
+  try {
+    const prev = localStorage.getItem(KEY);
+    localStorage.setItem(KEY, now());
+    const back = localStorage.getItem(KEY);
+    if (!back) set('r-save', false, '保存できませんでした（プライベートブラウズになっていないか確認してください）');
+    else if (prev) set('r-save', true, `保存できます。前回の記録: ${prev}`);
+    else set('r-save', null, '保存できました。一度このページを閉じて、もう一度開いてください。');
+  } catch (e) {
+    set('r-save', false, '保存できませんでした（プライベートブラウズや、学校の設定で止められている可能性があります）');
+  }
+
+  // 3. 永続化
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().then(granted => {
+      set('r-persist', granted ? true : null, granted ? 'できます' : 'ブラウザが判断します（ホーム画面から開けば、しばらく使わなくても消されにくくなります）');
+    }).catch(() => set('r-persist', null, 'この機能はありません（ホーム画面から開けば問題ありません）'));
+  } else {
+    set('r-persist', null, 'この機能はありません（ホーム画面から開けば問題ありません）');
+  }
+
+  // 4. ホーム画面
+  const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  set('r-home', standalone ? true : null, standalone ? 'ホーム画面のアイコンから開いています' : 'ブラウザで開いています（まだホーム画面に追加していません）');
+
+  // 5. 書き出し
+  function testDownload() {
+    const data = { app: '宿題チェッカー', test: 'iPad確認', savedAt: now() };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'iPad確認テスト.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    set('r-dl', null, '保存の操作をしました。「ファイル」アプリで確認してください。');
+  }
+
+  // 6. 読み込み
+  function testRead(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const d = JSON.parse(reader.result);
+        if (d.test === 'iPad確認') set('r-read', true, `読み込めました（${d.savedAt} に保存したファイル）`);
+        else if (d.db) set('r-read', true, `読み込めました（宿題チェッカーのバックアップ：児童${d.db.students.length}名）`);
+        else set('r-read', null, 'ファイルは読めましたが、確認用のファイルではありません');
+      } catch (e) { set('r-read', false, 'ファイルの中身を読めませんでした'); }
+    };
+    reader.onerror = () => set('r-read', false, '読み込めませんでした');
+    reader.readAsText(file);
+  }
+</script>
+</body>
+</html>
