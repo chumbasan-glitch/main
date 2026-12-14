@@ -50,6 +50,9 @@ th{background:#f1f3f5}
 .stag{display:flex;align-items:center;background:#eef0f2;padding:2px 8px;border-radius:6px;gap:6px}
 .stag input{width:58px;padding:4px;margin:0}
 .stag .name{flex:1;overflow-wrap:anywhere}
+.stag.hid{background:#f6f6f6;border:1px dashed #999}
+.stag.hid .name{color:#666}
+.hidmark{font-size:12px;color:#666}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:12px}
 .scard{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .scard-h{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--blue);padding-bottom:6px;margin-bottom:6px;gap:8px}
@@ -397,11 +400,14 @@ function renderStudents() {
   if (!list.length) $('studentList').innerHTML = '<p class="muted">登録されている児童はいません。</p>';
   else {
     const nos = list.map(s => s.no), dup = new Set(nos.filter((n, i) => nos.indexOf(n) !== i));
-    $('studentList').innerHTML = `<p><strong>登録済児童 (${list.length}名)</strong> <span class="note">番号は直接書きかえられます</span></p>` +
+    const nh = list.filter(s => s.hide).length;
+    $('studentList').innerHTML = `<p><strong>登録済児童 (${list.length}名${nh ? `・うち一覧に出さない${nh}名` : ''})</strong> <span class="note">番号は直接書きかえられます</span></p>` +
+      `<p class="note">「出さない」にした児童には、一括作成で宿題を作りません。未提出一覧・掲示用の画像・提出状況の表にも名前が出ません。宿題を出すときは「1人にだけ追加する」で追加できます。</p>` +
       (dup.size ? `<p class="yet">出席番号が重複しています: ${[...dup].join('、')}番</p>` : '') +
-      '<div class="students">' + list.map(s => `<div class="stag">
+      '<div class="students">' + list.map(s => `<div class="stag${s.hide ? ' hid' : ''}">
         <input type="number" min="1" value="${s.no}" data-change="setNo" data-id="${s.id}" aria-label="出席番号">
-        <span class="name">${esc(s.name)}</span>
+        <span class="name">${esc(s.name)}${s.hide ? '<br><span class="hidmark">一覧・掲示に出さない</span>' : ''}</span>
+        <button class="grey small" data-act="toggleHide" data-id="${s.id}">${s.hide ? '出す' : '出さない'}</button>
         <button class="grey small" data-act="rename" data-id="${s.id}">変更</button>
         <button class="red small" data-act="delStudent" data-id="${s.id}">削除</button></div>`).join('') + '</div>';
   }
@@ -414,16 +420,17 @@ function renderStudents() {
 function addBulk() {
   const date = $('bulkDate').value, title = $('bulkTitle').value.trim();
   if (!date || !title) { notify('日付と宿題名を入力してください。', true); return; }
-  if (!db.students.length) { notify('先に児童を登録してください。', true); return; }
+  const shown = db.students.filter(s => !s.hide), nHide = db.students.length - shown.length;
+  if (!shown.length) { notify('先に児童を登録してください。', true); return; }
   const pages = readPages('bulk'); if (!pages) return;
   const proto = { date, title, ...pages }, key = hwKey(proto);
-  const targets = db.students.filter(s => !db.homeworks.some(h => h.studentId === s.id && hwKey(h) === key));
+  const targets = shown.filter(s => !db.homeworks.some(h => h.studentId === s.id && hwKey(h) === key));
   if (!targets.length) { notify(`${shortDate(date)} の「${hwLabel(proto)}」は全員分すでに登録されています。`, true); return; }
   targets.forEach(s => db.homeworks.push({ id: newId(), studentId: s.id, submitted: false, ...proto }));
   ['bulkTitle', 'bulkFrom', 'bulkTo'].forEach(id => { $(id).value = ''; });
-  const skipped = db.students.length - targets.length;
+  const skipped = shown.length - targets.length;
   save();
-  notify(`${targets.length}名に「${hwLabel(proto)}」を登録しました。` + (skipped ? `\n（すでに登録済みの${skipped}名は追加していません）` : ''));
+  notify(`${targets.length}名に「${hwLabel(proto)}」を登録しました。` + (skipped ? `\n（すでに登録済みの${skipped}名は追加していません）` : '') + (nHide ? `\n（「出さない」にしている${nHide}名には作っていません）` : ''));
 }
 function addOne() {
   const date = $('oneDate').value, sid = Number($('oneStudent').value), title = $('oneTitle').value.trim();
@@ -558,7 +565,7 @@ function renderTable() {
 // ---------- ⑤ 未提出 ----------
 function unGroups() {
   const inP = pFilter('un'), list = db.homeworks.filter(h => !h.submitted && inP(h)), out = [];
-  sorted().forEach(s => {
+  sorted().filter(s => !s.hide).forEach(s => {
     const mine = list.filter(h => h.studentId === s.id).sort(cmpHw);
     if (!mine.length) return;
     const byDate = [];
@@ -678,12 +685,12 @@ function drawVertical(x, text, cx, top, size) {
 }
 function tableSheets() {
   const inP = pFilter('un'), cols = [], seen = new Map();
-  db.homeworks.filter(inP).sort(cmpHw).forEach(h => {
+  const students = sorted().filter(s => !s.hide), show = new Set(students.map(s => s.id));
+  db.homeworks.filter(h => inP(h) && show.has(h.studentId)).sort(cmpHw).forEach(h => {
     const k = hwKey(h);
     if (!seen.has(k)) { seen.set(k, cols.length); cols.push({ h, label: `${+h.date.slice(5, 7)}月${+h.date.slice(8)}日 ${h.title}${pageUntil(h) ? ' ' + pageUntil(h) : ''}`, byStudent: new Map() }); }
     cols[seen.get(k)].byStudent.set(h.studentId, h);
   });
-  const students = sorted();
   if (!cols.length || !students.length) return [];
   const land = cols.length > 14, p = sheet(land), x = p.x, M = 10 * PX;
   font(x, 7, 700); x.fillText('宿題提出状況', M, M + 7 * PX);
@@ -751,8 +758,9 @@ function tableSheets() {
 function posterSheets() {
   const inP = pFilter('un'), groups = new Map();
   db.homeworks.filter(h => !h.submitted && inP(h)).sort(cmpHw).forEach(h => {
+    const s = byId(h.studentId); if (!s || s.hide) return;
     const k = hwKey(h); if (!groups.has(k)) groups.set(k, { hw: h, students: [] });
-    const s = byId(h.studentId); if (s) groups.get(k).students.push(s);
+    groups.get(k).students.push(s);
   });
   const out = [];
   groups.forEach(({ hw, students }) => {
@@ -865,6 +873,11 @@ async function restore() {
 const ACTS = {
   addStudents, addBulk, addOne,
   rename: el => renameStudent(+el.dataset.id),
+  toggleHide: el => {
+    const s = byId(+el.dataset.id); if (!s) return;
+    if (s.hide) delete s.hide; else s.hide = true;
+    save(); notify(s.hide ? `${s.name} さんを一覧・掲示に出さないようにしました。` : `${s.name} さんを一覧・掲示に出すようにしました。`);
+  },
   delStudent: el => deleteStudent(+el.dataset.id),
   toggle: el => toggle(+el.dataset.id),
   submit: el => submit(+el.dataset.id),
