@@ -178,7 +178,7 @@ button.big{font-size:18px;padding:12px 22px;min-height:52px}
       <button class="green" data-act="imgPoster">掲示用の画像（A4横・宿題ごとに1枚）</button>
     </div>
     <div id="unStats" class="count"></div>
-    <p class="note">画像は、上で選んだ日（期間）の分を作ります。「提出」を押すと提出済になり、一覧から消えます。</p>
+    <p class="note">画像は、上で選んだ日（期間・宿題）の分を作ります。「提出」を押すと提出済になり、一覧から消えます。</p>
     <div id="unBox"></div>
   </div>
 
@@ -328,36 +328,48 @@ function renderAll() {
 }
 
 // ---------- 期間の選択 ----------
-function buildPeriod(prefix, def, onChange) {
+function buildPeriod(prefix, def, onChange, byHw) {
   $(prefix + '-period').innerHTML = `
     <div class="tabs">
       <label><input type="radio" name="${prefix}-mode" value="day">1日</label>
       <label><input type="radio" name="${prefix}-mode" value="range">期間</label>
       <label><input type="radio" name="${prefix}-mode" value="all">全期間</label>
+      ${byHw ? `<label><input type="radio" name="${prefix}-mode" value="hw">宿題で選ぶ</label>
+      <label><input type="radio" name="${prefix}-mode" value="title">宿題名で選ぶ</label>` : ''}
     </div>
     <div class="row-gap">
       <span id="${prefix}-dayBox"><input type="date" id="${prefix}-day"></span>
       <span id="${prefix}-rangeBox"><input type="date" id="${prefix}-from"> 〜 <input type="date" id="${prefix}-to"></span>
+      ${byHw ? `<span id="${prefix}-hwBox"><select id="${prefix}-hw" aria-label="宿題"></select></span>
+      <span id="${prefix}-titleBox"><select id="${prefix}-title" aria-label="宿題名"></select></span>` : ''}
     </div>`;
   $(prefix + '-day').value = today();
   $(prefix + '-from').value = monday();
   $(prefix + '-to').value = today();
   $(prefix + '-period').querySelector(`input[value="${def}"]`).checked = true;
-  $(prefix + '-period').querySelectorAll('input').forEach(el => el.addEventListener('change', () => { periodBoxes(prefix); onChange(); }));
+  $(prefix + '-period').querySelectorAll('input, select').forEach(el => el.addEventListener('change', () => { periodBoxes(prefix); onChange(); }));
   periodBoxes(prefix);
 }
 const pMode = p => document.querySelector(`input[name="${p}-mode"]:checked`).value;
-function periodBoxes(p) { $(p + '-dayBox').hidden = pMode(p) !== 'day'; $(p + '-rangeBox').hidden = pMode(p) !== 'range'; }
+function periodBoxes(p) {
+  ['day', 'range', 'hw', 'title'].forEach(m => { const b = $(`${p}-${m}Box`); if (b) b.hidden = pMode(p) !== m; });
+}
+// 日付を出すかどうか（1日や1つの宿題のときは出さない）
+const pShowDate = p => !['day', 'hw'].includes(pMode(p));
 function pFilter(p) {
   const m = pMode(p);
   if (m === 'day') { const d = $(p + '-day').value; return h => h.date === d; }
   if (m === 'range') { const f = $(p + '-from').value, t = $(p + '-to').value; return h => (!f || h.date >= f) && (!t || h.date <= t); }
+  if (m === 'hw') { const k = $(p + '-hw').value; return h => hwKey(h) === k; }
+  if (m === 'title') { const t = $(p + '-title').value; return h => h.title === t; }
   return () => true;
 }
 function pText(p) {
   const m = pMode(p);
   if (m === 'day') return $(p + '-day').value ? longDate($(p + '-day').value) : '日付なし';
   if (m === 'range') { const f = $(p + '-from').value, t = $(p + '-to').value; return `${f ? longDate(f) : '最初'} 〜 ${t ? longDate(t) : '最後'}`; }
+  if (m === 'hw') { const h = db.homeworks.find(x => hwKey(x) === $(p + '-hw').value); return h ? `${longDate(h.date)} ${hwLabel(h)}` : '宿題なし'; }
+  if (m === 'title') return $(p + '-title').value ? `「${$(p + '-title').value}」全期間` : '宿題なし';
   return '全期間';
 }
 
@@ -484,12 +496,17 @@ function setCheckMode(m) {
 function renderSelects() {
   const sel = $('checkHw'), cur = sel.value, groups = new Map();
   [...db.homeworks].sort((a, b) => -cmpHw(a, b)).forEach(h => { const k = hwKey(h); if (!groups.has(k)) groups.set(k, h); });
-  sel.innerHTML = groups.size ? [...groups].map(([k, h]) => `<option value="${esc(k)}">${esc(shortDate(h.date) + ' ' + hwLabel(h))}</option>`).join('') : '<option value="">（宿題がありません）</option>';
+  const hwOpts = groups.size ? [...groups].map(([k, h]) => `<option value="${esc(k)}">${esc(shortDate(h.date) + ' ' + hwLabel(h))}</option>`).join('') : '<option value="">（宿題がありません）</option>';
+  sel.innerHTML = hwOpts;
   if (groups.has(cur)) sel.value = cur;
+  const uSel = $('un-hw'), curU = uSel.value;
+  uSel.innerHTML = hwOpts; if (groups.has(curU)) uSel.value = curU;
   const tSel = $('checkTitle'), curT = tSel.value;
   const titles = [...new Set(db.homeworks.map(h => h.title))].sort((a, b) => a.localeCompare(b, 'ja'));
   tSel.innerHTML = titles.length ? titles.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('') : '<option value="">（宿題がありません）</option>';
   if (titles.includes(curT)) tSel.value = curT;
+  const uT = $('un-title'), curUT = uT.value;
+  uT.innerHTML = tSel.innerHTML; if (titles.includes(curUT)) uT.value = curUT;
 }
 function chip(h, o = {}) {
   const label = (o.date ? shortDate(h.date) + ' ' : '') + (o.pagesOnly ? (pageText(h) || h.title) : hwLabel(h));
@@ -586,7 +603,7 @@ function unGroups() {
   return out;
 }
 function renderUn() {
-  const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pMode('un') !== 'day';
+  const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pShowDate('un');
   $('unStats').innerHTML = `<strong>${esc(pText('un'))}</strong>　未提出 <strong>${gs.length}名・${count}件</strong>`;
   $('unBox').innerHTML = !gs.length ? '<p>未提出の宿題はありません。</p>' : '<div class="rows">' + gs.map(g =>
     `<div class="r"><div class="rn">${esc(sLabel(g.student))}<small>${g.count}件</small></div><div class="ri">` +
@@ -619,7 +636,7 @@ function wrapWords(x, words, width, gap) {
   return lines;
 }
 function listSheets() {
-  const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pMode('un') !== 'day';
+  const gs = unGroups(), count = gs.reduce((n, g) => n + g.count, 0), showDate = pShowDate('un');
   const p = sheet(false), x = p.x, M = 12 * PX;
   font(x, 8, 700); x.fillText('宿題未提出一覧', M, M + 8 * PX);
   font(x, 3.6); x.fillText(`対象: ${pText('un')}`, M, M + 14 * PX);
@@ -938,7 +955,7 @@ else { store('__probe', '1'); if (!canStore) $('storeWarn').hidden = false; }
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 ['bulkDate', 'oneDate', 'checkDate'].forEach(id => { $(id).value = today(); });
 buildPeriod('pr', 'range', renderPersonal);
-buildPeriod('un', 'day', renderUn);
+buildPeriod('un', 'day', renderUn, true);
 renderAll();
 }
 </script>
