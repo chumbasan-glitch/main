@@ -113,12 +113,13 @@ button.big{font-size:18px;padding:12px 22px;min-height:52px}
 
   <div class="card hl">
     <h2>② 宿題の登録</h2>
-    <p class="note">ページは「P10〜P12」なら左に10・右に12、1ページだけなら左だけ、ページがない宿題は空欄のまま。</p>
+    <p class="note">ページは「P10〜P12」なら左に10・右に12、1ページだけなら左だけ、ページがない宿題は空欄のまま。<br>「計算ドリル 2〜4」のようにドリルの回で出すときは、「ページ」を「ドリルの回」に切りかえてから数字を入れます（Pがつかなくなります）。</p>
     <h3>全員に一括で出す</h3>
     <div class="row-gap">
       <label>日付 <input type="date" id="bulkDate"></label>
       <input type="text" class="title" id="bulkTitle" placeholder="宿題名（例: 漢字ドリル）">
-      <span>P<input type="number" min="0" class="page" id="bulkFrom">〜P<input type="number" min="0" class="page" id="bulkTo"></span>
+      <select id="bulkUnit" aria-label="数字の種類"><option value="">ページ</option><option value="num">ドリルの回</option></select>
+      <span><b class="pp" data-for="bulk">P</b><input type="number" min="0" class="page" id="bulkFrom" aria-label="はじめ">〜<b class="pp" data-for="bulk">P</b><input type="number" min="0" class="page" id="bulkTo" aria-label="おわり"></span>
       <button class="green" data-act="addBulk">全員分を一括作成</button>
     </div>
     <h3 style="margin-top:16px">1人にだけ追加する</h3>
@@ -126,7 +127,8 @@ button.big{font-size:18px;padding:12px 22px;min-height:52px}
       <label>日付 <input type="date" id="oneDate"></label>
       <select id="oneStudent"><option value="">児童を選択</option></select>
       <input type="text" class="title" id="oneTitle" placeholder="宿題名（例: 計算ドリル）">
-      <span>P<input type="number" min="0" class="page" id="oneFrom">〜P<input type="number" min="0" class="page" id="oneTo"></span>
+      <select id="oneUnit" aria-label="数字の種類"><option value="">ページ</option><option value="num">ドリルの回</option></select>
+      <span><b class="pp" data-for="one">P</b><input type="number" min="0" class="page" id="oneFrom" aria-label="はじめ">〜<b class="pp" data-for="one">P</b><input type="number" min="0" class="page" id="oneTo" aria-label="おわり"></span>
       <button data-act="addOne">個別に追加</button>
     </div>
   </div>
@@ -243,13 +245,15 @@ function monday() { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const shortDate = s => { const d = parseYmd(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
 const longDate = s => { const d = parseYmd(s); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`; };
+// unit が 'num' のときはドリルの回（「計算ドリル 2〜4」）、それ以外はページ（「P2〜P4」）
+const pre = h => h.unit === 'num' ? '' : 'P';
 function pageText(h) {
   if (h.pageFrom === '' && h.pageTo === '') return '';
-  if (h.pageFrom !== '' && h.pageTo !== '' && h.pageFrom !== h.pageTo) return `P${h.pageFrom}〜P${h.pageTo}`;
-  return `P${h.pageFrom !== '' ? h.pageFrom : h.pageTo}`;
+  if (h.pageFrom !== '' && h.pageTo !== '' && h.pageFrom !== h.pageTo) return `${pre(h)}${h.pageFrom}〜${pre(h)}${h.pageTo}`;
+  return `${pre(h)}${h.pageFrom !== '' ? h.pageFrom : h.pageTo}`;
 }
 const hwLabel = h => { const p = pageText(h); return p ? `${h.title} ${p}` : h.title; };
-const hwKey = h => [h.date, h.title, h.pageFrom, h.pageTo].join('|');
+const hwKey = h => [h.date, h.title, h.pageFrom, h.pageTo, h.unit === 'num' ? 'num' : ''].join('|');
 const sorted = () => [...db.students].sort((a, b) => (a.no - b.no) || (a.id - b.id));
 const byId = id => db.students.find(s => s.id === id);
 const sLabel = s => `${s.no} ${s.name}`;
@@ -285,13 +289,25 @@ $('askYes').addEventListener('click', () => closeAsk(true));
 $('askNo').addEventListener('click', () => closeAsk(false));
 $('askInput').addEventListener('keydown', e => { if (e.key === 'Enter') closeAsk(true); });
 
-function readPages(fId, tId) {
-  let f = $(fId).value.trim(), t = $(tId).value.trim();
+function readPages(k) {
+  let f = $(k + 'From').value.trim(), t = $(k + 'To').value.trim();
+  const num = $(k + 'Unit').value === 'num';
   if (f === '' && t !== '') { f = t; t = ''; }
-  if (f !== '' && t !== '' && Number(t) < Number(f)) { notify('ページの範囲が逆になっています。', true); return null; }
+  if (f !== '' && t !== '' && Number(t) < Number(f)) { notify(`${num ? '回' : 'ページ'}の範囲が逆になっています。`, true); return null; }
   if (f === t) t = '';
-  return { pageFrom: f, pageTo: t };
+  return num ? { pageFrom: f, pageTo: t, unit: 'num' } : { pageFrom: f, pageTo: t };
 }
+// 「ページ／ドリルの回」の切りかえで「P」の表示をつけたり消したりする
+function syncUnit(k) { document.querySelectorAll(`.pp[data-for="${k}"]`).forEach(b => { b.hidden = $(k + 'Unit').value === 'num'; }); }
+['bulk', 'one'].forEach(k => {
+  $(k + 'Unit').addEventListener('change', () => syncUnit(k));
+  // 前に同じ宿題名で登録したときの種類を自動で選ぶ
+  $(k + 'Title').addEventListener('input', () => {
+    const t = $(k + 'Title').value.trim();
+    const last = [...db.homeworks].reverse().find(h => h.title === t);
+    if (last) { $(k + 'Unit').value = last.unit === 'num' ? 'num' : ''; syncUnit(k); }
+  });
+});
 
 function save() {
   store(KEY, JSON.stringify(db));
@@ -399,7 +415,7 @@ function addBulk() {
   const date = $('bulkDate').value, title = $('bulkTitle').value.trim();
   if (!date || !title) { notify('日付と宿題名を入力してください。', true); return; }
   if (!db.students.length) { notify('先に児童を登録してください。', true); return; }
-  const pages = readPages('bulkFrom', 'bulkTo'); if (!pages) return;
+  const pages = readPages('bulk'); if (!pages) return;
   const proto = { date, title, ...pages }, key = hwKey(proto);
   const targets = db.students.filter(s => !db.homeworks.some(h => h.studentId === s.id && hwKey(h) === key));
   if (!targets.length) { notify(`${shortDate(date)} の「${hwLabel(proto)}」は全員分すでに登録されています。`, true); return; }
@@ -412,7 +428,7 @@ function addBulk() {
 function addOne() {
   const date = $('oneDate').value, sid = Number($('oneStudent').value), title = $('oneTitle').value.trim();
   if (!date || !sid || !title) { notify('日付・児童・宿題名を入力してください。', true); return; }
-  const pages = readPages('oneFrom', 'oneTo'); if (!pages) return;
+  const pages = readPages('one'); if (!pages) return;
   const proto = { date, title, ...pages };
   if (db.homeworks.some(h => h.studentId === sid && hwKey(h) === hwKey(proto))) { notify(`この児童には ${shortDate(date)} の「${hwLabel(proto)}」がすでに登録されています。`, true); return; }
   db.homeworks.push({ id: newId(), studentId: sid, submitted: false, ...proto });
@@ -641,8 +657,8 @@ function planList(x, gs, fs, showDate, tableW) {
 // 表の見出し用：ページは「P37まで」の書き方
 function pageUntil(h) {
   if (h.pageFrom === '' && h.pageTo === '') return '';
-  if (h.pageTo !== '' && h.pageTo !== h.pageFrom) return `P${h.pageTo}まで`;
-  return `P${h.pageFrom !== '' ? h.pageFrom : h.pageTo}`;
+  if (h.pageTo !== '' && h.pageTo !== h.pageFrom) return `${pre(h)}${h.pageTo}まで`;
+  return `${pre(h)}${h.pageFrom !== '' ? h.pageFrom : h.pageTo}`;
 }
 // 縦書きで1文字ずつ書く（数字は2けたまで横に並べる）
 const ROT = new Set([...'ー〜~-－―…()（）「」']);
@@ -838,7 +854,7 @@ async function restore() {
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '不明';
   if (!await ask(`バックアップ（${when} 作成、児童${d.students.length}名・宿題${d.homeworks.length}件）に戻します。\n今入っているデータは、このバックアップの内容に置きかわります。`, '置きかえて戻す')) return;
   d.students.forEach((s, i) => { if (s.no == null) s.no = i + 1; });
-  d.homeworks.forEach(h => { if (h.pageFrom == null) h.pageFrom = ''; if (h.pageTo == null) h.pageTo = ''; h.submitted = !!h.submitted; });
+  d.homeworks.forEach(h => { if (h.pageFrom == null) h.pageFrom = ''; if (h.pageTo == null) h.pageTo = ''; h.submitted = !!h.submitted; if (h.unit !== 'num') delete h.unit; });
   db = { students: d.students, homeworks: d.homeworks };
   $('bkOverlay').hidden = true; $('bkText').value = '';
   save(); dirty = false; restoredAt = new Date(); renderBk();
