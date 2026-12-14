@@ -47,12 +47,11 @@ table{width:100%;border-collapse:collapse;margin-top:8px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:#f1f3f5}
 .students{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px}
-.stag{display:flex;align-items:center;background:#eef0f2;padding:2px 8px;border-radius:6px;gap:6px}
+.stag{display:flex;align-items:center;background:#eef0f2;padding:2px 8px;border-radius:6px;gap:6px;border:1px solid transparent}
 .stag input{width:58px;padding:4px;margin:0}
 .stag .name{flex:1;overflow-wrap:anywhere}
-.stag.hid{background:#f6f6f6;border:1px dashed #999}
-.stag.hid .name{color:#666}
-.hidmark{font-size:12px;color:#666}
+.stag.hid .name{color:#8a5a00}
+.stag.hid{background:#fff4d6;border:1px solid #e0a800}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:12px}
 .scard{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .scard-h{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--blue);padding-bottom:6px;margin-bottom:6px;gap:8px}
@@ -72,6 +71,11 @@ th{background:#f1f3f5}
 .chip .act{font-size:12px;background:var(--red);color:#fff;border-radius:8px;padding:0 6px;margin-left:6px}
 .count{font-size:16px;margin:6px 0}
 details summary{cursor:pointer;font-weight:700}
+.sum-big{padding:10px 12px;background:#eef0f2;border-radius:8px;min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.sum-big::-webkit-details-marker{display:none}
+.sum-big{list-style:none}
+.sum-hint{font-weight:400;font-size:14px;color:#555}
+#studentDetails[open] .sum-big{margin-bottom:8px}
 .warn{background:#fdecea;border:1px solid var(--red);color:var(--red-d);padding:10px 12px;border-radius:8px;margin-bottom:14px;font-weight:700}
 .start{background:#e9f7ef;border:2px solid var(--green)}
 .start h2{color:var(--green-d)}
@@ -401,15 +405,20 @@ function renderStudents() {
   else {
     const nos = list.map(s => s.no), dup = new Set(nos.filter((n, i) => nos.indexOf(n) !== i));
     const nh = list.filter(s => s.hide).length;
-    $('studentList').innerHTML = `<p><strong>登録済児童 (${list.length}名${nh ? `・うち一覧に出さない${nh}名` : ''})</strong> <span class="note">番号は直接書きかえられます</span></p>` +
-      `<p class="note">「出さない」にした児童には、一括作成で宿題を作りません。未提出一覧・掲示用の画像・提出状況の表にも名前が出ません。宿題を出すときは「1人にだけ追加する」で追加できます。</p>` +
+    $('studentList').innerHTML = `<details id="studentDetails"${ui.studentsOpen ? ' open' : ''}><summary class="sum-big">登録済児童 (${list.length}名${nh ? `・うち一覧に出さない${nh}名` : ''})　<span class="sum-hint">${ui.studentsOpen ? '▲ 押すと閉じます' : '▼ 押すと開きます'}</span></summary>` +
+      `<p class="note">番号は直接書きかえられます。</p>` +
+      `<p class="note">（　）つきで色が変わっている児童は「出さない」にしています。「出さない」にした児童には、一括作成で宿題を作りません。未提出一覧・掲示用の画像・提出状況の表にも名前が出ません。宿題を出すときは「1人にだけ追加する」で追加できます。</p>` +
       (dup.size ? `<p class="yet">出席番号が重複しています: ${[...dup].join('、')}番</p>` : '') +
       '<div class="students">' + list.map(s => `<div class="stag${s.hide ? ' hid' : ''}">
         <input type="number" min="1" value="${s.no}" data-change="setNo" data-id="${s.id}" aria-label="出席番号">
-        <span class="name">${esc(s.name)}${s.hide ? '<br><span class="hidmark">一覧・掲示に出さない</span>' : ''}</span>
+        <span class="name">${s.hide ? `（${esc(s.name)}）` : esc(s.name)}</span>
         <button class="grey small" data-act="toggleHide" data-id="${s.id}">${s.hide ? '出す' : '出さない'}</button>
         <button class="grey small" data-act="rename" data-id="${s.id}">変更</button>
-        <button class="red small" data-act="delStudent" data-id="${s.id}">削除</button></div>`).join('') + '</div>';
+        <button class="red small" data-act="delStudent" data-id="${s.id}">削除</button></div>`).join('') + '</div></details>';
+    $('studentDetails').addEventListener('toggle', e => {
+      ui.studentsOpen = e.target.open;
+      e.target.querySelector('.sum-hint').textContent = ui.studentsOpen ? '▲ 押すと閉じます' : '▼ 押すと開きます';
+    });
   }
   const sel = $('oneStudent'), cur = sel.value;
   sel.innerHTML = '<option value="">児童を選択</option>' + list.map(s => `<option value="${s.id}">${esc(sLabel(s))}</option>`).join('');
