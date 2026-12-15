@@ -279,11 +279,12 @@ function notify(msg, bad) {
 $('toast').addEventListener('click', () => { $('toast').hidden = true; });
 
 let askDone = null;
-function ask(msg, yesLabel, input) {
+function ask(msg, yesLabel, input, type) {
   $('askMsg').textContent = msg;
   $('askYes').textContent = yesLabel || 'OK';
   $('askYes').className = /削除|置きかえ/.test(yesLabel || '') ? 'red' : '';
   const inp = $('askInput');
+  inp.type = type || 'text';
   inp.hidden = input == null; inp.value = input == null ? '' : input;
   $('askOverlay').hidden = false;
   if (input != null) setTimeout(() => inp.focus(), 50);
@@ -486,6 +487,20 @@ async function delKey(key) {
   if (!await ask(`${shortDate(h.date)}「${hwLabel(h)}」を全員分削除しますか？`, '削除する')) return;
   db.homeworks = db.homeworks.filter(x => hwKey(x) !== key); save();
 }
+async function moveKey(key) {
+  const list = db.homeworks.filter(x => hwKey(x) === key); if (!list.length) return;
+  const h = list[0];
+  const d = await ask(`${shortDate(h.date)}「${hwLabel(h)}」（${list.length}人分）の日付を変えます。新しい日付を選んでください。提出済かどうかはそのまま残ります。`, '日付を変える', h.date, 'date');
+  if (!d || d === h.date) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { notify('日付を選んでください。', true); return; }
+  const newKey = hwKey({ ...h, date: d });
+  if (db.homeworks.some(x => hwKey(x) === newKey)) { notify(`${shortDate(d)} には「${hwLabel(h)}」がすでに登録されています。日付は変えませんでした。`, true); return; }
+  const old = h.date;
+  list.forEach(x => { x.date = d; });
+  save();
+  $('checkHw').value = newKey; renderCheck();
+  notify(`「${hwLabel(h)}」の日付を ${shortDate(old)} から ${shortDate(d)} に変えました（${list.length}人分）。`);
+}
 
 // ---------- ③ 提出チェック ----------
 function setCheckMode(m) {
@@ -541,7 +556,7 @@ function renderCheck() {
       rows += `<tr><td>${s.no}</td><td>${esc(s.name)}</td><td><button class="chip ${h.submitted ? 'ok' : 'ng'}" data-act="toggle" data-id="${h.id}">${h.submitted ? '✓ 提出済' : '未提出 → 提出'}</button></td></tr>`;
     });
     c.innerHTML = `<div class="row-gap count"><strong>提出 ${done} / ${hws.length}人</strong>
-      <button class="green" data-act="submitKey">全員提出済にする</button><button class="red" data-act="delKey">この宿題を全員分削除</button></div>
+      <button class="green" data-act="submitKey">全員提出済にする</button><button class="grey" data-act="moveKey">日付を変える</button><button class="red" data-act="delKey">この宿題を全員分削除</button></div>
       <div class="scroll"><table><thead><tr><th style="width:3.5em">番号</th><th>名前</th><th style="width:10em">状態</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="3">未提出の児童はいません。</td></tr>'}</tbody></table></div>`;
   } else {
@@ -927,6 +942,7 @@ const ACTS = {
   submitDay: el => submitStudentDay(+el.dataset.id, el.dataset.date),
   submitKey: () => submitKey($('checkHw').value),
   delKey: () => delKey($('checkHw').value),
+  moveKey: () => moveKey($('checkHw').value),
   flag: el => { ui[el.dataset.flag] = !ui[el.dataset.flag]; renderAll(); },
   imgList: () => showImages(listSheets()),
   imgTable: () => showImages(tableSheets()),
