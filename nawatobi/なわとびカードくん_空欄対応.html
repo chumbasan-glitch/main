@@ -1093,7 +1093,7 @@ function syncCardText(){
  $('readingNotice').hidden=state.cardText!=='hiragana'||!words.some(s=>/[一-龯々]/.test(cardWords(s)));
 }
 
-const DEFAULT={version:VERSION,paperRevision:8,appearanceRevision:20,cardText:'standard',videoSelected:null,videoTitle:'なわとび お手本動画',videoMono:false,videoPolicy:'direct',videoDensity:10,title:'なわとび チャレンジカード',nameLabel:'なまえ',layout:'table',density:0,stages:5,levelStyle:'titles',rankNames:{},difficulty:'standard',qr:false,mono:false,classField:true,minute:false,selected:['forward','backward','right','run','aya','double'],counts:{},illustratedTargets:{},illustratedMode:'single',illustratedSteps:{},names:{},custom:[]};
+const DEFAULT={version:VERSION,paperRevision:8,appearanceRevision:20,cardText:'standard',videoSelected:null,videoTitle:'なわとび お手本動画',videoMono:false,videoPolicy:'direct',videoDensity:10,title:'なわとび チャレンジカード',nameLabel:'なまえ',layout:'table',density:0,stages:5,levelStyle:'titles',rankNames:{},difficulty:'standard',qr:false,mono:false,classField:true,minute:false,cardStyle:'original',selected:['forward','backward','right','run','aya','double'],counts:{},illustratedTargets:{},illustratedMode:'single',illustratedSteps:{},names:{},custom:[]};
 const presets={first:['forward','backward','sidejump','frontback'],low:['forward','backward','right','left','straddle','guuchoki'],middle:['forward','run','choki','aya','cross','backrun'],high:['backward','backaya','backcross','double','sidecross','hayabusa'],advanced:['backdouble','crossdouble','backhayabusa','triple']};
 const PRESET_SETTINGS={first:{stages:4,difficulty:'first'},low:{stages:4,difficulty:'easy'},middle:{stages:5,difficulty:'standard'},high:{stages:6,difficulty:'standard'},advanced:{stages:6,difficulty:'challenge'}};
 let state=structuredClone(DEFAULT), history=[], filter='すべて', pageIndex=0, images={}, rendered=[], pdfBlob=null,pdfUrl='',pdfRevision=0, renderTimer,toastTimer,outputPages=[],outputName='',outputRun=0,assetsReady=Promise.resolve();
@@ -1503,11 +1503,17 @@ function gridPicture(ctx,t,x,y,w,h,links){
  }else drawArt(ctx,w<100?{...t,artCues:[]}:t,x+5,y+10,w-10,h-16);
 }
 
+function cardStyle(){return ({
+ original:{arrow:'#e7f1eb',band:['#eaf3ef','#f9eee7'],nameColor:'#293e42',nameWeight:700,rankColor:'#293e42',rankWeight:600},
+ dark:{arrow:'#3f6f66',band:['#2f6157','#8c5239'],nameColor:'#fff',nameWeight:800,rankColor:'#1b2a2d',rankWeight:700,pill:true},
+ mid:{arrow:'#8fb3a8',band:['#8fb3a8','#d79e83'],nameColor:'#111',nameWeight:800,rankColor:'#111',rankWeight:800},
+ line:{arrow:null,arrowLine:'#293e42',band:['#fff','#fff'],bandLine:'#293e42',nameColor:'#111',nameWeight:800,rankColor:'#111',rankWeight:800,pill:true,pillLine:null}
+})[state.cardStyle]||null;}
 function drawMinuteRecord(ctx,kana){
  const ink='#293e42',rule='#879b98',x=36,y=996,w=722,h=58,lw=120,cw=(w-lw)/3;
- box(ctx,x,y,w,h,'#fff',rule,8);box(ctx,x+1,y+1,lw-1,h-2,'#eaf3ef',null,7);
- text(ctx,kana?'1ぷんかん':'1分間',x+lw/2,y+25,15,ink,700,'center',lw-10);
- text(ctx,kana?'まえとび':'前とび',x+lw/2,y+46,15,ink,700,'center',lw-10);
+ const CS=cardStyle();box(ctx,x,y,w,h,'#fff',rule,8);box(ctx,x+1,y+1,lw-1,h-2,CS.band[0],null,7);
+ text(ctx,kana?'1ぷんかん':'1分間',x+lw/2,y+25,15,CS.nameColor,CS.nameWeight,'center',lw-10);
+ text(ctx,kana?'まえとび':'前とび',x+lw/2,y+46,15,CS.nameColor,CS.nameWeight,'center',lw-10);
  line(ctx,x+lw,y,x+lw,y+h,rule,1);
  const parts=kana?[[0,'／'],[0,''],[0,'かい']]:[[0,'月'],[0,'日'],[0,'回']];
  for(let i=0;i<3;i++){
@@ -1539,8 +1545,8 @@ function drawPage(ids,page,total,scale=2){
    let titleSize=18,names=gridHeaderLines(ctx,t.name,cw-24,titleSize);
    while(names.length>2&&titleSize>12)names=gridHeaderLines(ctx,t.name,cw-24,--titleSize);
    const nameH=Math.max(32,names.length*(titleSize+3)+8);
-   box(ctx,x,y,cw,ch,'#fff',rule,8);box(ctx,x+1,y+1,cw-2,nameH,i%2?'#fbf0e8':'#edf5f0',null,7);
-   names.forEach((v,j)=>text(ctx,v,x+cw/2,y+5+titleSize+j*(titleSize+3),titleSize,ink,700,'center'));
+   const CS=cardStyle();box(ctx,x,y,cw,ch,'#fff',rule,8);box(ctx,x+1,y+1,cw-2,nameH,CS.band[i%2],null,7);if(CS.bandLine)line(ctx,x+1,y+nameH,x+cw-1,y+nameH,CS.bandLine,2);
+   names.forEach((v,j)=>text(ctx,v,x+cw/2,y+5+titleSize+j*(titleSize+3),titleSize,CS.nameColor,CS.nameWeight,'center'));
    textTargets.push({kind:'name',id,x:x+2,y:y+2,w:cw-4,h:nameH-4});
    const frameH=78,frameY=y+ch-frameH-8,artY=y+nameH+3,artH=frameY-artY-4,qs=Math.min(52,artH),artW=cw-(hasQR?qs+34:20);
    drawArt(ctx,compact?{...t,artCues:[]}:t,x+10,artY,artW,artH);
@@ -1557,13 +1563,13 @@ function drawPage(ids,page,total,scale=2){
   const lineH=nameSize+4,nameH=Math.max(55,nameSize*2,...names.map(n=>n.length*lineH+10));
   const qrSize=state.qr&&cw<300?Math.min(cw-10,cw>=130?66:54):0;
   const headH=artH+nameH+(qrSize?qrSize+8:0),gridTop=top+headH,gridBottom=state.minute?965:1015,rh=(gridBottom-gridTop)/state.stages;
-  ctx.fillStyle='#e7f1eb';ctx.beginPath();ctx.moveTo(rankX-15,gridBottom);ctx.lineTo(rankX+15,gridBottom);ctx.lineTo(rankX+15,gridTop+42);ctx.lineTo(rankX+29,gridTop+42);ctx.lineTo(rankX,gridTop+3);ctx.lineTo(rankX-29,gridTop+42);ctx.lineTo(rankX-15,gridTop+42);ctx.closePath();ctx.fill();
+  const CS=cardStyle();ctx.fillStyle=CS.arrow||'#fff';ctx.beginPath();ctx.moveTo(rankX-15,gridBottom);ctx.lineTo(rankX+15,gridBottom);ctx.lineTo(rankX+15,gridTop+42);ctx.lineTo(rankX+29,gridTop+42);ctx.lineTo(rankX,gridTop+3);ctx.lineTo(rankX-29,gridTop+42);ctx.lineTo(rankX-15,gridTop+42);ctx.closePath();if(CS.arrow)ctx.fill();if(CS.arrowLine){ctx.strokeStyle=CS.arrowLine;ctx.lineWidth=3;ctx.lineJoin='round';ctx.stroke();}
   ids.forEach((id,i)=>{const t=cardTech(id),x=x0+i*cw;box(ctx,x,top,cw,headH,'#fff',rule);box(ctx,x+1,top+1,cw-2,5,i%2?'#c78c71':'#53897e',null);
    gridPicture(ctx,t,x,top,cw,artH,links);
    moveTargets.push({id,x:x+1,y:top+6,w:cw-2,h:artH-6});
-   box(ctx,x+1,top+artH,cw-2,nameH,i%2?'#f9eee7':'#eaf3ef',null);
+   box(ctx,x+1,top+artH,cw-2,nameH,CS.band[i%2],null);if(CS.bandLine){line(ctx,x+1,top+artH+1,x+cw-1,top+artH+1,CS.bandLine,2);line(ctx,x+1,top+artH+nameH-1,x+cw-1,top+artH+nameH-1,CS.bandLine,2);}
    const nameTop=top+artH+(nameH-names[i].length*lineH)/2;
-   names[i].forEach((v,j)=>text(ctx,v,x+cw/2,nameTop+nameSize+j*lineH,nameSize,ink,700,'center',cw-10));
+   names[i].forEach((v,j)=>text(ctx,v,x+cw/2,nameTop+nameSize+j*lineH,nameSize,CS.nameColor,CS.nameWeight,'center',cw-10));
    textTargets.push({kind:'name',id,x:x+1,y:top+artH,w:cw-2,h:nameH});
    if(qrSize&&t.qr)qr(ctx,t,x+(cw-qrSize)/2,top+artH+nameH+4,qrSize,links);
    for(let stage=0;stage<state.stages;stage++){
@@ -1573,7 +1579,7 @@ function drawPage(ids,page,total,scale=2){
     box(ctx,x,y,cw,rh,cellValue==null?'#c4c8cc':'#fff',rule);
     if(cellValue!=null)gridCount(ctx,cellValue,kana?'かい':'回',x,y,cw,rh,ink);
    }
-   if(state.counts[id][0]!=null)text(ctx,'ここから',x+cw/2,state.minute?986:1036,10,'#235967',600,'center',cw-8);
+   if(!state.minute&&state.counts[id][0]!=null)text(ctx,'ここから',x+cw/2,state.minute?986:1036,10,'#235967',600,'center',cw-8);
   });
   for(let stage=0;stage<state.stages;stage++){
    const mid=gridTop+(state.stages-stage-.5)*rh,label=cardLevelLabel(stage);
@@ -1586,7 +1592,8 @@ function drawPage(ids,page,total,scale=2){
     fontSize--;
    }while(true);
    const lineHeight=fontSize+3;
-   lines.forEach((v,j)=>text(ctx,v,rankX,mid+(j-(lines.length-1)/2)*lineHeight+fontSize*.36,fontSize,ink,600,'center',width));
+   if(CS.pill)box(ctx,rankX-width/2,mid-lines.length*lineHeight/2-4,width,lines.length*lineHeight+8,'#fff',CS.pillLine===null?null:'#293e42',6);
+   lines.forEach((v,j)=>text(ctx,v,rankX,mid+(j-(lines.length-1)/2)*lineHeight+fontSize*.36,fontSize,CS.rankColor,CS.rankWeight,'center',width));
    rankLabels.push({text:label,lines:lines.length,max:width,fontSize,lineHeight,rowHeight:rh});
   }
  }
