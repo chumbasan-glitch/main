@@ -1508,7 +1508,7 @@ function cardStyle(){return ({
  dark:{arrow:'#3f6f66',band:['#2f6157','#8c5239'],nameColor:'#fff',nameWeight:800,rankColor:'#1b2a2d',rankWeight:700,pill:true},
  mid:{arrow:'#8fb3a8',band:['#8fb3a8','#d79e83'],nameColor:'#111',nameWeight:800,rankColor:'#111',rankWeight:800},
  line:{arrow:null,arrowLine:'#293e42',band:['#fff','#fff'],bandLine:'#293e42',nameColor:'#111',nameWeight:800,rankColor:'#111',rankWeight:800,pill:true,pillLine:null}
-})[state.cardStyle]||null;}
+}).dark;}
 function drawMinuteRecord(ctx,kana){
  const ink='#293e42',rule='#879b98',x=36,y=996,w=722,h=58,lw=120,cw=(w-lw)/3;
  const CS=cardStyle();box(ctx,x,y,w,h,'#fff',rule,8);box(ctx,x+1,y+1,lw-1,h-2,CS.band[0],null,7);
