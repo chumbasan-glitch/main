@@ -3451,7 +3451,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
     <span id="fontwarn" class="fontwarn" hidden></span>
     <label><input type="checkbox" id="indent"> 段落の始めを1マス空ける</label>
     <label><input type="checkbox" id="kaiwa"> 「　」で始まる段落は空けない</label>
-    <span class="note">印刷で小さくなる分をみこして、少し大きく作っています（点線が横20.8cm×縦14.8cmで出るように）</span>
+    <span class="note">印刷で小さくなる分をみこして、少し大きく作っています（補助線が横20.8cm×縦14.8cmで出るように）</span>
   </div>
 
   <div class="main3">
@@ -3501,11 +3501,11 @@ h2{font-size:14px;margin:0 0 8px;color:var(--ink-soft);letter-spacing:.04em}
 
     <section class="col" aria-label="印刷用の原稿">
       <div class="modesw" role="radiogroup" aria-label="印刷の種類">
-        <label><input type="radio" name="mode" value="bunshu" checked> 文集用（点線あり）</label>
-        <label><input type="radio" name="mode" value="parent"> 保護者確認用（点線なし・余白狭い）</label>
+        <label><input type="radio" name="mode" value="bunshu" checked> 文集用（補助線あり）</label>
+        <label><input type="radio" name="mode" value="parent"> 保護者確認用（補助線なし・余白狭い）</label>
         <label class="stampopt" id="stampopt" hidden><input type="checkbox" id="stamp"> 保護者印の欄をつける</label>
       </div>
-      <div class="prevhead"><b>印刷用の原稿（クリックするとその行を直せます）</b><span id="modeinfo">B5横・点線が20.8cm×14.8cm</span></div>
+      <div class="prevhead"><b>印刷用の原稿（クリックするとその行を直せます）</b><span id="modeinfo">B5横・四すみの補助線が20.8cm×14.8cm</span></div>
       <div class="paper" id="paper">
         <canvas id="prev"></canvas>
         <textarea id="ov" hidden spellcheck="false" aria-label="この行を直す"></textarea>
@@ -4067,7 +4067,7 @@ var FS = CELL * 0.8;
 var PRINT_SX = 20.8 / 19.9, PRINT_SY = 14.8 / 14.2;
 /* 保護者確認用の押印欄（左はしの下）：四角1.6cm、その上に「保護者印」、日付「／」、「日付」 */
 var STAMP = 16 * MM, STAMP_W = 20 * MM;
-/* 印刷の種類：文集用（真ん中に20.8×14.8cm・点線あり）／保護者確認用（点線なし・余白狭い1.27cm） */
+/* 印刷の種類：文集用（真ん中に20.8×14.8cm・四すみに補助線）／保護者確認用（補助線なし・余白狭い1.27cm） */
 var MODE = "bunshu";
 function setGeom(m){
   MODE = m;
@@ -4260,10 +4260,16 @@ function render(canvas, scale, L){
   ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, H);
   var sx = PRINT_SX, sy = PRINT_SY;
   ctx.translate(W / 2, H / 2); ctx.scale(sx, sy); ctx.translate(-W / 2, -H / 2);
-  if (MODE === "bunshu"){                                       // 切り取り線（文集用だけ）
+  if (MODE === "bunshu"){                                       // 四すみの補助線（文集用だけ・1cmずつ、うすく細く）
     ctx.save();
-    ctx.strokeStyle = "#B4B9BE"; ctx.lineWidth = Math.max(0.25 * MM, 1 / scale);
-    ctx.setLineDash([2 * MM, 1.5 * MM]); ctx.strokeRect(MX, MY, AW, AH); ctx.restore();
+    ctx.strokeStyle = "#BFC4C9"; ctx.lineWidth = Math.max(0.15 * MM, 1 / scale);
+    var GL = 10 * MM, x0 = MX, y0 = MY, x1 = MX + AW, y1 = MY + AH;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + GL); ctx.lineTo(x0, y0); ctx.lineTo(x0 + GL, y0);
+    ctx.moveTo(x1 - GL, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + GL);
+    ctx.moveTo(x1, y1 - GL); ctx.lineTo(x1, y1); ctx.lineTo(x1 - GL, y1);
+    ctx.moveTo(x0 + GL, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - GL);
+    ctx.stroke(); ctx.restore();
   }
   if (MODE === "parent" && S.stamp) drawStamp(ctx);
   ctx.fillStyle = "#111111";
@@ -4772,7 +4778,7 @@ function modeLabel(){ return MODE === "parent" ? "保護者確認用" : "文集�
 function refreshMode(){
   $("pdfone").textContent = "この人だけPDF（" + modeLabel() + "）";
   refreshPdfBtn();
-  $("modeinfo").textContent = MODE === "parent" ? (S.stamp ? "B5横・点線なし・余白1.27cm・左下に日付と保護者印" : "B5横・点線なし・余白1.27cm（紙いっぱい）") : "B5横・点線が20.8cm×14.8cm";
+  $("modeinfo").textContent = MODE === "parent" ? (S.stamp ? "B5横・補助線なし・余白1.27cm・左下に日付と保護者印" : "B5横・補助線なし・余白1.27cm（紙いっぱい）") : "B5横・四すみの補助線が20.8cm×14.8cm";
   $("stampopt").hidden = MODE !== "parent";
 }
 $("stamp").addEventListener("change", function(){ S.stamp = this.checked; autosave(); closeOv(true); if (MODE === "parent") setGeom("parent"); refreshMode(); schedule(0); });
