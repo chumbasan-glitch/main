@@ -529,7 +529,10 @@ A.useSet=b=>{S.active=b.dataset.id;save();R.data();$('setname').textContent='編
 A.addSet=()=>{const s=newSet('データ'+(S.sets.length+1));S.sets.push(s);S.active=s.id;save();R.data()};
 A.dupSet=b=>{const o=S.sets.find(s=>s.id===b.dataset.id),s=JSON.parse(JSON.stringify(o));s.id=uid();s.name=o.name+'のコピー';s.run=null;S.sets.push(s);save();R.data()};
 A.delSet=async b=>{const o=S.sets.find(s=>s.id===b.dataset.id);if(await ask(`「${o.name}」を削除しますか？`,[['削除する','warn'],['やめる']]))return;S.sets=S.sets.filter(s=>s!==o);if(S.active===o.id)S.active=S.sets[0].id;save();R.data()};
-A.saveFile=()=>{try{const b=new Blob([exportText()],{type:'application/json'}),a=document.createElement('a');const d=new Date();a.href=URL.createObjectURL(b);a.download=`席替え_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('保存しました。保存されないときは「文字でコピーする」を使ってください')}catch(e){toast('保存できませんでした。「文字でコピーする」を使ってください')}};
+const dlP=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+A.saveFile=async()=>{const d=new Date(),fn=`席替え_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+  if(window.claude?.use){const dl=await dlP;if(dl){try{await dl.save({filename:fn,data:exportText()});toast('保存しました')}catch(e){toast('保存できませんでした。「文字でコピーする」を使ってください')}return}}
+  try{const b=new Blob([exportText()],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('保存しました。保存されないときは「文字でコピーする」を使ってください')}catch(e){toast('保存できませんでした。「文字でコピーする」を使ってください')}};
 A.copyExp=async()=>{const t=$('expTxt');try{await navigator.clipboard.writeText(t.value);toast('コピーしました')}catch(e){t.select();toast('文字を選びました。長押しまたは右クリックでコピーしてください')}};
 async function importText(txt){
   let d;try{d=JSON.parse(txt)}catch(e){await ask('読みこめませんでした。このページで保存したファイルか確かめてください。');return}
