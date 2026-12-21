@@ -19,7 +19,6 @@
     font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", sans-serif;
     color: var(--ink);
     background: #eef1f4;
-    transition: background-color .6s;
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent;
     display: flex; flex-direction: column;
@@ -55,7 +54,6 @@
     width: clamp(140px, 22vw, 240px); height: clamp(140px, 22vw, 240px);
     border-radius: 50%; border: 6px solid var(--ink);
     background: #c9cfd6;
-    transition: background-color .4s;
     box-shadow: inset 0 -10px 0 rgba(0,0,0,.12);
   }
   .lv-blue   #lamp { background: var(--blue); }
@@ -65,32 +63,6 @@
     font-size: clamp(34px, 7vw, 80px); font-weight: bold; text-align: center;
     min-height: 1.3em; line-height: 1.3;
   }
-
-  .meter {
-    position: relative; width: min(94vw, 1100px);
-    height: clamp(56px, 9vh, 90px);
-    border: 5px solid var(--ink); border-radius: 18px; overflow: hidden;
-    background: #fff;
-  }
-  .zones { position: absolute; inset: 0; display: flex; opacity: .28; }
-  .zones div { height: 100%; }
-  .z-blue { background: var(--blue); }
-  .z-yellow { background: var(--yellow); }
-  .z-red { background: var(--red); }
-  #bar {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
-    background: var(--blue);
-    transition: width .12s linear, background-color .3s;
-  }
-  .lv-yellow #bar { background: var(--yellow); }
-  .lv-red #bar { background: var(--red); }
-  .lines { position: absolute; inset: 0; pointer-events: none; }
-  .lines div { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--ink); }
-  .legend {
-    width: min(94vw, 1100px); display: flex; font-size: 18px; font-weight: bold;
-    margin-top: -2vh;
-  }
-  .legend div { text-align: center; }
 
   /* はじめの画面 */
   #startScreen {
@@ -142,12 +114,6 @@
   <div id="sceneName"></div>
   <div id="lamp"></div>
   <div id="message">　</div>
-  <div class="meter">
-    <div class="zones"><div class="z-blue" id="zb"></div><div class="z-yellow" id="zy"></div><div class="z-red" id="zr"></div></div>
-    <div id="bar"></div>
-    <div class="lines"><div id="l1"></div><div id="l2"></div></div>
-  </div>
-  <div class="legend"><div id="gb">しずか</div><div id="gy">ふつう</div><div id="gr">うるさい</div></div>
 </main>
 
 <script>
@@ -161,15 +127,13 @@ const SCENES = [
   { id: "group", name: "グループ活動", yellow: 22, red: 32,
     msg: { blue: "いい声の大きさ", yellow: "少し大きいよ", red: "声が大きすぎるよ" } },
 ];
-const RANGE = 40;              // メーターの右はしは「静かな音」＋40
 const DEFAULT_BASE = -60;      // まだ測っていないときの「静かな音」の仮の値
-const HOLD_MS = 700;           // 色を変える前に、その大きさが続く時間
 
 let scene = SCENES.find(s => s.id === localStorage.getItem("sm-scene")) || SCENES[1];
 let base = parseFloat(localStorage.getItem("sm-base"));
 if (isNaN(base)) base = DEFAULT_BASE;
 
-let ctx, analyser, buf, level = -100, shown = null, pending = null, pendingSince = 0;
+let ctx, analyser, buf, shown = null;
 let calibrating = null;
 
 const $ = id => document.getElementById(id);
@@ -187,10 +151,6 @@ function setScene(s) {
   localStorage.setItem("sm-scene", s.id);
   document.querySelectorAll("#scenes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === s.id));
   $("sceneName").textContent = s.name;
-  const y = s.yellow / RANGE * 100, r = s.red / RANGE * 100;
-  $("zb").style.width = y + "%"; $("zy").style.width = (r - y) + "%"; $("zr").style.width = (100 - r) + "%";
-  $("gb").style.width = y + "%"; $("gy").style.width = (r - y) + "%"; $("gr").style.width = (100 - r) + "%";
-  $("l1").style.left = y + "%"; $("l2").style.left = r + "%";
   shown = null;
 }
 setScene(scene);
@@ -219,33 +179,22 @@ $("startBtn").onclick = async () => {
 };
 
 // 音の大きさを測る
-let smooth = -100;
 function loop() {
   analyser.getFloatTimeDomainData(buf);
   let sum = 0;
   for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
   const db = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
-  // 上がるときは速く、下がるときはゆっくり
-  smooth = db > smooth ? smooth * 0.6 + db * 0.4 : smooth * 0.93 + db * 0.07;
-  level = smooth;
-
   if (calibrating) calibrating.samples.push(db);
 
-  const rel = level - base;
-  $("bar").style.width = Math.max(0, Math.min(100, rel / RANGE * 100)) + "%";
-
+  // その瞬間の音の大きさで、すぐに色を変える
+  const rel = db - base;
   const want = rel >= scene.red ? "red" : rel >= scene.yellow ? "yellow" : "blue";
-  const now = performance.now();
-  if (shown === null) { show(want); }
-  else if (want !== shown) {
-    if (pending !== want) { pending = want; pendingSince = now; }
-    else if (now - pendingSince > HOLD_MS) show(want);
-  } else pending = null;
+  if (want !== shown) show(want);
 
   requestAnimationFrame(loop);
 }
 function show(lv) {
-  shown = lv; pending = null;
+  shown = lv;
   document.body.className = "lv-" + lv;
   $("message").textContent = scene.msg[lv];
 }
