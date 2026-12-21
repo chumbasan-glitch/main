@@ -175,6 +175,7 @@ try {
   const saved = JSON.parse(localStorage.getItem("sm-th") || "{}");
   SCENES.forEach(s => { if (saved[s.id]) { s.yellow = saved[s.id].yellow; s.red = saved[s.id].red; } });
 } catch (e) {}
+const BACK_MS = 3000;          // 静かになってから、色を戻すまでの時間（3秒）
 const DEFAULT_BASE = -60;      // まだ測っていないときの「静かな音」の仮の値
 
 let scene = SCENES.find(s => s.id === localStorage.getItem("sm-scene")) || SCENES[1];
@@ -182,6 +183,7 @@ let base = parseFloat(localStorage.getItem("sm-base"));
 if (isNaN(base)) base = DEFAULT_BASE;
 
 let ctx, analyser, buf, shown = null;
+let lastYellow = -1e9, lastRed = -1e9;   // 最後に黄・赤の大きさになった時刻
 let calibrating = null;
 
 const $ = id => document.getElementById(id);
@@ -199,7 +201,7 @@ function setScene(s) {
   localStorage.setItem("sm-scene", s.id);
   document.querySelectorAll("#scenes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === s.id));
   $("sceneName").textContent = s.name;
-  shown = null;
+  shown = null; lastYellow = lastRed = -1e9;
 }
 setScene(scene);
 
@@ -235,9 +237,11 @@ function loop() {
   if (calibrating) calibrating.samples.push(db);
   if (setOpen) showNow(db - base);
 
-  // その瞬間の音の大きさで、すぐに色を変える
-  const rel = db - base;
-  const want = rel >= scene.red ? "red" : rel >= scene.yellow ? "yellow" : "blue";
+  // 大きくなったらすぐに色を変え、静かになってもしばらくはその色のままにする
+  const rel = db - base, now = performance.now();
+  if (rel >= scene.yellow) lastYellow = now;
+  if (rel >= scene.red) lastRed = now;
+  const want = now - lastRed < BACK_MS ? "red" : now - lastYellow < BACK_MS ? "yellow" : "blue";
   if (want !== shown) show(want);
 
   requestAnimationFrame(loop);
