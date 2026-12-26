@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 外部との通信をすべて禁止（データはこの端末の中だけで扱う） -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="対戦メーカー">
+  <title>対戦相手振り分けメーカー</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; margin: 0 auto; padding: 16px; max-width: 1100px; background: #f3f5f4; color: #22302b; line-height: 1.6; }
+    h1 { font-size: 22px; margin: 4px 0 12px; }
+    h2 { font-size: 18px; margin: 0 0 10px; }
+    h3 { font-size: 16px; margin: 0; }
+    .card { background: #fff; padding: 16px; margin-bottom: 16px; border-radius: 10px; border: 1px solid #dbe2de; }
+    .field { display: grid; grid-template-columns: 190px 1fr; gap: 6px 14px; padding: 10px 0; border-top: 1px solid #edf0ee; }
+    .field > .lab { font-weight: bold; padding-top: 6px; }
+    .opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .opts label { border: 1px solid #b9c5bf; border-radius: 8px; padding: 6px 12px; cursor: pointer; background: #fff; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+    .opts label:has(input:checked) { background: #e3f3ea; border-color: #1b7a4b; }
+    .opts label:has(input:disabled) { opacity: .5; cursor: default; }
+    input, select, button { font: inherit; font-size: 16px; }
+    input[type=text], input[type=date], select { padding: 7px 10px; border: 1px solid #b9c5bf; border-radius: 8px; background: #fff; color: inherit; min-height: 40px; }
+    input.team { width: 84px; text-align: center; }
+    button { cursor: pointer; background: #1b7a4b; color: #fff; border: 1px solid #1b7a4b; border-radius: 8px; padding: 8px 16px; min-height: 40px; }
+    button.sub { background: #fff; color: #1b7a4b; }
+    button.danger { background: #fff; color: #b3261e; border-color: #d9a29e; }
+    button.big { font-size: 18px; font-weight: bold; padding: 12px 28px; }
+    button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #f0b429; outline-offset: 1px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .note { font-size: 14px; color: #5a6963; margin: 4px 0; }
+    .info { background: #eef4f1; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+    .warn { background: #fff4d6; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+    .err { background: #fde8e6; color: #8c1d18; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+    .lesson { border: 1px solid #dbe2de; border-radius: 10px; padding: 12px; margin-top: 14px; }
+    .scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+    th, td { border: 1px solid #cdd6d1; padding: 6px 8px; text-align: center; vertical-align: middle; }
+    th { background: #eef4f1; white-space: nowrap; }
+    .vs { font-weight: bold; font-size: 18px; white-space: nowrap; }
+    .vs i { font-style: normal; font-weight: normal; font-size: 13px; color: #5a6963; margin: 0 6px; }
+    .role { font-size: 14px; }
+    .role span { white-space: nowrap; margin: 0 5px; display: inline-block; }
+    .again { font-size: 12px; background: #f0b429; color: #3a2a00; border-radius: 8px; padding: 1px 7px; margin-left: 6px; font-weight: normal; white-space: nowrap; }
+    tr.skip td:not(.act) { opacity: .35; text-decoration: line-through; }
+    td.act button { font-size: 13px; padding: 4px 8px; min-height: 34px; white-space: nowrap; }
+    table.grid { width: auto; }
+    table.grid td, table.grid th { min-width: 40px; padding: 4px 6px; }
+    td.c0 { color: #9aa7a1; } td.c1 { background: #d5eedf; } td.c2 { background: #ffe3a0; font-weight: bold; } td.x { background: #e2e6e4; color: #77837d; }
+    details summary { cursor: pointer; font-weight: bold; padding: 6px 0; }
+    #print { display: none; }
+    #show { position: fixed; inset: 0; background: #0f3d2a; color: #fff; z-index: 10; display: none; flex-direction: column; padding: 2vh 2vw; overflow: auto; }
+    #show.on { display: flex; }
+    #show .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    #show h2 { font-size: clamp(24px, 4.5vw, 56px); margin: 0; }
+    #show button { background: #fff; color: #0f3d2a; border-color: #fff; font-size: 18px; }
+    #courts { flex: 1; display: grid; gap: 2vh 2vw; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin: 2vh 0; }
+    .court { background: #fff; color: #17352a; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+    .court .cn { font-size: clamp(18px, 2.4vw, 30px); color: #1b7a4b; font-weight: bold; }
+    .court .names { font-size: clamp(34px, 6vw, 84px); font-weight: bold; line-height: 1.25; overflow-wrap: anywhere; }
+    .court .names.many { font-size: clamp(28px, 4.4vw, 60px); }
+    .court .names i { font-style: normal; font-size: .4em; font-weight: normal; margin: 0 .5em; color: #5a6963; }
+    .court .hp, #offs { font-size: clamp(18px, 2.6vw, 34px); }
+    .court .hp span, #offs span { display: inline-block; margin: 0 .6em; }
+    #offs { background: #1d5a40; border-radius: 14px; padding: 10px; text-align: center; }
+    #offs:empty { display: none; }
+    #show table { background: #fff; color: #17352a; font-size: clamp(16px, 2vw, 26px); }
+    #show table .vs { font-size: 1.2em; } #show table .role { font-size: .85em; }
+    #show .full { flex: 1; margin: 2vh 0; }
+    @media (max-width: 640px) { .field { grid-template-columns: 1fr; } body { padding: 10px; } }
+    @media print {
+      @page { size: A4 landscape; margin: 12mm; }
+      body { background: #fff; padding: 0; max-width: none; color: #000; }
+      body > *:not(#print) { display: none !important; }
+      #print { display: block; }
+      #print section { break-after: page; } #print section:last-child { break-after: auto; }
+      #print h2 { font-size: 18pt; } #print .vs { font-size: 16pt; } #print .role { font-size: 11pt; }
+      #print th { background: #eee; } #print tr { break-inside: avoid; }
+      #print td, #print th { border-color: #000; }
+      #print .again { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <h1>対戦相手振り分けメーカー</h1>
+  <div id="fatal"></div>
+  <div class="card">
+    <h2>1　単元</h2>
+    <div class="bar">
+      <select id="unitSel" aria-label="単元を選ぶ"></select>
+      <button class="sub" id="unitNew">新しい単元</button>
+      <button class="sub" id="unitRename">名前を変える</button>
+      <button class="danger" id="unitDel">この単元を消す</button>
+    </div>
+    <p class="note">同じ単元の中の記録と比べて、同じ組み合わせを避けます。</p>
+  </div>
+  <div class="card"><h2>2　決めること</h2><div id="form"></div></div>
+  <div class="card">
+    <h2>3　対戦を組む</h2>
+    <div id="calc"></div>
+    <button class="big" id="go">対戦を組む</button>
+    <div id="preview" aria-live="polite"></div>
+  </div>
+  <div class="card"><h2>4　記録</h2><div id="records"></div></div>
+  <div class="card">
+    <details>
+      <summary>記録の控えをとる・別の端末に移す</summary>
+      <p class="note">記録は、この端末のこのブラウザの中だけに残ります。しばらく使わないと、ブラウザが記録を消すことがあります。単元の途中で控えをとっておくと安心です。</p>
+      <div class="bar">
+        <button class="sub" id="backup">控えを保存する</button>
+        <button class="sub" id="restoreBtn">控えを読み込む</button>
+        <input type="file" id="restore" accept=".json,application/json" hidden>
+      </div>
+    </details>
+  </div>
+  <div id="show" role="dialog" aria-label="大きく見せる画面"></div>
+  <div id="print"></div>
+
+<script id="core">
+"use strict";
+/* ===== 組み合わせを考える部分（画面には関係しない） ===== */
+const LETTERS = "ABCDEFGHIJKLMNOP";
+const isBro = s => s.kind === "bro";
+const noMeet = s => isBro(s) && s.bro !== "free";
+const isTurn = s => isBro(s) && s.bro === "turn";   // 兄弟で役割を交代
+const teamCount = s => isBro(s) ? s.letters * 2 : s.n;
+const perCourt = s => isTurn(s) ? s.k * 2 : Math.max(s.k, s.per);
+function groupSizes(s) {
+  const n = teamCount(s);
+  if (s.form !== "group") return [n];
+  const g = Math.max(1, Math.round(n / s.gsize));
+  return Array.from({ length: g }, (_, i) => Math.floor(n / g) + (i < n % g ? 1 : 0));
+}
+function usableCourts(s) {
+  if (isTurn(s)) return Math.min(s.courts, Math.floor(s.letters / s.k));
+  return Math.min(s.courts, groupSizes(s).reduce((a, x) => a + Math.floor(x / s.k), 0));
+}
+function checkSettings(s) {
+  const n = teamCount(s), sizes = groupSizes(s);
+  if (s.k > n) return "1試合で戦うチームの数が、全部のチームの数より多くなっています。";
+  if (noMeet(s) && s.k > s.letters) return "兄弟が当たらないようにするには、1試合で戦うチームの数を" + s.letters + "以下にしてください。";
+  if (s.form === "group") {
+    if (isTurn(s)) return "「グループに分けて総当たり」と「兄弟で役割を交代」は、一緒に使えません。兄弟は別々のグループに入るためです。どちらかを変えてください。";
+    if (sizes.length < 2) return "グループが1つしかできません。1グループのチーム数を減らしてください。";
+    if (noMeet(s) && sizes[0] > s.letters) return "兄弟を別々のグループにするには、1グループのチーム数を" + s.letters + "以下にしてください。";
+    if (sizes[sizes.length - 1] < s.k) return "1グループのチーム数が、1試合で戦うチームの数より少なくなっています。";
+  }
+  return "";
+}
+/* 組み合わせとして数える試合の、2チームずつの組の数 */
+function possiblePairs(s) {
+  const n = teamCount(s);
+  if (s.form === "group") return groupSizes(s).reduce((a, x) => a + x * (x - 1) / 2, 0);
+  return n * (n - 1) / 2 - (noMeet(s) ? s.letters : 0);
+}
+function emptyHist(n) {
+  return { n, pair: new Int16Array(n * n), play: new Int16Array(n), help: new Int16Array(n),
+    slot: new Int16Array(n * n * 20), mate: new Int16Array(n * n), parts: new Map(), sets: new Map(), role: {}, last: Array(n).fill("") };
+}
+const partKey = groups => groups.map(g => g.slice().sort((a, b) => a - b).join("-")).sort().join("/");
+function addLesson(h, les) {
+  const n = h.n;
+  h.last.fill("");
+  if (les.groups && les.rounds.some(r => !r.skip)) {
+    const key = partKey(les.groups);
+    h.parts.set(key, (h.parts.get(key) || 0) + 1);
+    for (const g of les.groups) for (const a of g) for (const b of g) if (a !== b) h.mate[a * n + b]++;
+  }
+  les.rounds.forEach((r, ri) => {
+    if (r.skip) return;
+    for (const c of r.courts) {
+      let mask = 0;
+      for (const a of c.teams) {
+        h.play[a]++; mask |= 1 << a; h.last[a] = "";
+        for (const b of c.teams) if (a !== b) { h.pair[a * n + b]++; h.slot[(a * n + b) * 20 + ri]++; }
+      }
+      h.sets.set(mask, (h.sets.get(mask) || 0) + 1);
+      for (const x of c.help) { h.help[x.t]++; countRole(h, x); }
+    }
+    for (const x of r.off) countRole(h, x);
+  });
+  return h;
+}
+function countRole(h, x) { (h.role[x.role] = h.role[x.role] || Array(h.n).fill(0))[x.t]++; h.last[x.t] = x.role; }
+function historyOf(s, lessons) { const h = emptyHist(teamCount(s)); lessons.forEach(l => addLesson(h, l)); return h; }
+
+const rnd = n => Math.floor(Math.random() * n);
+function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* グループ分け：過去に同じグループになった回数が少ない分け方を探す */
+function makeGroups(s, h) {
+  const n = h.n, sizes = groupSizes(s), of = [];
+  sizes.forEach((x, g) => { for (let i = 0; i < x; i++) of.push(g); });
+  const split = p => sizes.map((_, g) => p.filter((_, i) => of[i] === g));
+  const cost = p => {
+    let c = 0;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (of[i] === of[j]) {
+      const a = p[i], b = p[j], m = h.mate[a * n + b];
+      c += (m + 1) * (m + 1) * 3 + h.pair[a * n + b] * 2;
+      if (noMeet(s) && (a ^ 1) === b) c += 1e5;
+    }
+    return c + 1000 * (h.parts.get(partKey(split(p))) || 0);
+  };
+  let best = null, bc = Infinity;
+  for (let t = 0; t < 40; t++) {
+    let p = shuffled([...Array(n).keys()]), c = cost(p);
+    for (let i = 0; i < 250; i++) {
+      const a = rnd(n), b = rnd(n);
+      if (of[a] === of[b]) continue;
+      [p[a], p[b]] = [p[b], p[a]];
+      const d = cost(p);
+      if (d <= c) c = d; else [p[a], p[b]] = [p[b], p[a]];
+    }
+    if (c < bc) { bc = c; best = p.slice(); }
+  }
+  return split(best).map(g => g.sort((a, b) => a - b));
+}
+
+/* 1回ごとの場所の割り当て。type 0:試合 1:コートの係 2:コートの外 / dom:入れ替えてよい範囲 */
+function layoutFor(s, r) {
+  const k = s.k, C = usableCourts(s), L = { type: [], court: [], dom: [], matches: [], sig: "" };
+  const put = (t, c, d) => { L.type.push(t); L.court.push(c); L.dom.push(d); return L.type.length - 1; };
+  if (isTurn(s)) {
+    for (let c = 0; c < C; c++) { const m = []; for (let i = 0; i < k; i++) { m.push(put(0, c, 0)); put(1, c, 0); } L.matches.push(m); }
+    for (let i = C * k; i < s.letters; i++) { put(2, -1, 0); put(2, -1, 0); }
+    return L;
+  }
+  const sizes = groupSizes(s), g = sizes.length, left = sizes.slice(), owner = [];
+  const base = Math.floor(C / g) * g, extra = C - base;
+  for (let c = 0; c < C; c++) {
+    let d = c < base ? c % g : (r * extra + c - base) % g;
+    for (let t = 0; t < g && left[d] < k; t++) d = (d + 1) % g;
+    if (left[d] < k) break;
+    left[d] -= k; owner.push(d);
+    L.matches.push(Array.from({ length: k }, () => put(0, c, d)));
+  }
+  for (let i = 0; i < perCourt(s) - k; i++) owner.forEach((d, c) => { if (left[d] > 0) { left[d]--; put(1, c, d); } });
+  left.forEach((x, d) => { for (; x > 0; x--) put(2, -1, d); });
+  L.sig = owner.join();
+  return L;
+}
+
+/* 少しずつ入れ替えながら、いちばん重なりの少ない並びを探す */
+function solve(s, h, H, R, groups, ms) {
+  const n = h.n, k = s.k, turn = isTurn(s), nm = noMeet(s);
+  const lay = Array.from({ length: H }, (_, r) => layoutFor(s, r % R));
+  const pc = new Int16Array(n * n), sc = new Int16Array(n * n * 20), tp = new Int16Array(n), th = new Int16Array(n);
+  const today = new Int16Array(n * n);   // その時間の中だけの対戦回数
+  const lp = new Int16Array(n), lh = new Int16Array(n), run = new Int16Array(n), was = new Int8Array(n);
+  const evalAll = rows => {
+    pc.set(h.pair); sc.set(h.slot); tp.set(h.play); th.set(h.help);
+    let cost = 0; const sets = k > 2 ? new Map(h.sets) : null;
+    for (let r = 0; r < H; r++) {
+      const row = rows[r], L = lay[r], ri = r % R;
+      if (ri === 0) { today.fill(0); lp.fill(0); lh.fill(0); run.fill(0); was.fill(-1); }
+      for (const m of L.matches) {
+        let mask = 0;
+        for (let i = 0; i < k; i++) {
+          const a = row[m[i]]; mask |= 1 << a;
+          for (let j = i + 1; j < k; j++) {
+            const b = row[m[j]], q = a < b ? a * n + b : b * n + a;
+            if (nm && (a ^ 1) === b) cost += 20000;
+            const x = pc[q]++; cost += (2 * x + 1) * 60 + (2 * today[q]++ + 1) * 300;
+            cost += 12 * sc[q * 20 + ri]++;
+          }
+        }
+        if (sets) { const x = sets.get(mask) || 0; cost += x * 200; sets.set(mask, x + 1); }
+      }
+      for (let p = 0; p < n; p++) {
+        const t = row[p], y = L.type[p], on = y === 0 ? 1 : 0;
+        if (on) { cost += (2 * lp[t]++ + 1) * 12 + (2 * tp[t]++ + 1) * 12; }
+        else if (y === 1) cost += (2 * lh[t]++ + 1) * 1 + (2 * th[t]++ + 1) * 1;
+        if (was[t] === on) { run[t]++; cost += run[t] * run[t] * (turn && on ? 90 : 10); } else { was[t] = on; run[t] = 0; }
+      }
+    }
+    return cost;
+  };
+  const start = () => {
+    const rows = [];
+    for (let r = 0; r < H; r++) {
+      if (turn) {
+        if ((r % R) % 2 === 1) { const q = rows[r - 1], z = []; for (let i = 0; i < n; i += 2) z.push(q[i + 1], q[i]); rows.push(z); }
+        else { const z = []; for (const l of shuffled([...Array(n / 2).keys()])) { const b = rnd(2); z.push(l * 2 + b, l * 2 + 1 - b); } rows.push(z); }
+      } else {
+        const pool = groups ? groups.map(shuffled) : [shuffled([...Array(n).keys()])];
+        rows.push(lay[r].dom.map(d => pool[d].pop()));
+      }
+    }
+    return rows;
+  };
+  const sw = (a, i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; };
+  const tries = 3, t0 = performance.now(); let best = null, bc = Infinity;
+  for (let t = 0; t < tries; t++) {
+    let rows = start(), c = evalAll(rows), T = 80;
+    const s0 = t0 + ms * t / tries, len = ms / tries;
+    for (let it = 0; ; it++) {
+      if ((it & 63) === 0) { const f = (performance.now() - s0) / len; if (f >= 1) break; T = 80 * Math.pow(0.015, f); }
+      const r = rnd(H); let undo;
+      if (H > 1 && rnd(12) === 0) {              // 回ごと入れ替える
+        const st = turn ? 2 : 1, len2 = x => turn && x + 1 < H && (x % R) + 1 < R ? 2 : 1;
+        const a = turn ? r - (r % R) % 2 : r; let b = rnd(H); if (turn) b -= (b % R) % 2;
+        if (a === b || lay[a].sig !== lay[b].sig || (groups && Math.floor(a / R) !== Math.floor(b / R)) || len2(a) !== len2(b)) continue;
+        undo = () => { for (let i = 0; i < len2(a) && i < st; i++) sw(rows, a + i, b + i); };
+      } else if (turn) {
+        const a = r - (r % R) % 2, two = (a % R) + 1 < R, i = rnd(n / 2) * 2, j = rnd(3) ? rnd(n / 2) * 2 : i;
+        undo = () => { for (const q of two ? [a, a + 1] : [a]) { if (i === j) sw(rows[q], i, i + 1); else { sw(rows[q], i, j); sw(rows[q], i + 1, j + 1); } } };
+      } else {
+        const L = lay[r], i = rnd(n), j = rnd(n);
+        if (i === j || L.dom[i] !== L.dom[j] || (L.type[i] === L.type[j] && L.court[i] === L.court[j])) continue;
+        undo = () => sw(rows[r], i, j);
+      }
+      undo();
+      const d = evalAll(rows);
+      if (d <= c || Math.random() < Math.exp((c - d) / T)) { c = d; if (c < bc) { bc = c; best = rows.map(x => x.slice()); } }
+      else undo();
+    }
+  }
+  return best.map((row, r) => {
+    const L = lay[r];
+    const courts = L.matches.map((m, c) => ({ teams: m.map(p => row[p]), help: row.filter((_, p) => L.type[p] === 1 && L.court[p] === c).map(t => ({ t, role: "" })) }));
+    return { courts, off: row.filter((_, p) => L.type[p] === 2).map(t => ({ t, role: "" })) };
+  });
+}
+
+/* 役割を順番に回す */
+function giveRoles(s, h, rounds) {
+  const cnt = (role, t) => (h.role[role] || [])[t] || 0;
+  const done = (role, t) => { (h.role[role] = h.role[role] || Array(h.n).fill(0))[t]++; h.last[t] = role; };
+  const assign = (list, roles, spread) => {
+    if (!roles.length) return;
+    const used = {}; const wait = shuffled(list);
+    while (wait.length) {
+      let b = null;
+      const min = Math.min(...roles.map(x => used[x] || 0));
+      wait.forEach((x, i) => roles.forEach((role, ri) => {
+        if (spread && (used[role] || 0) > min) return;
+        const c = cnt(role, x.t) * 4 + (h.last[x.t] === role ? 5 : 0) + (used[role] || 0) * 2 + ri * 0.01;
+        if (!b || c < b.c) b = { c, i, role };
+      }));
+      const x = wait.splice(b.i, 1)[0]; x.role = b.role; used[b.role] = (used[b.role] || 0) + 1;
+    }
+  };
+  for (const r of rounds) {
+    for (const c of r.courts) assign(c.help, s.inRoles, true);
+    assign(r.off, s.outRoles, false);
+    for (const c of r.courts) { c.teams.forEach(t => h.last[t] = ""); c.help.forEach(x => done(x.role, x.t)); }
+    r.off.forEach(x => done(x.role, x.t));
+  }
+}
+
+function makeLessons(s, saved, speed = 1) {
+  const R = s.rounds, count = s.span === "all" ? s.hours : 1, n = teamCount(s), out = [];
+  const h = historyOf(s, saved);
+  if (s.form === "group") {
+    for (let i = 0; i < count; i++) {
+      const groups = makeGroups(s, h);
+      const rounds = solve(s, h, R, R, groups, Math.max(300, 1500 / count) * speed);
+      const les = { groups, rounds };
+      giveRoles(s, historyOf(s, saved.concat(out)), rounds);
+      addLesson(h, les); out.push(les);
+    }
+    return out;
+  }
+  // この先の時間で行き詰まらないように、総当たりが一回りするところまで見通して組む
+  let unmet = 0, low = Infinity;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (!(noMeet(s) && (a ^ 1) === b)) low = Math.min(low, h.pair[a * n + b]);
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (!(noMeet(s) && (a ^ 1) === b) && h.pair[a * n + b] === low) unmet++;
+  const need = Math.ceil(unmet / (usableCourts(s) * s.k * (s.k - 1) / 2) / R);
+  const total = Math.max(count, Math.min(need, Math.ceil(28 / R)));
+  const all = solve(s, h, total * R, R, null, Math.min(4000, 1200 + total * R * 60) * speed);
+  for (let i = 0; i < count; i++) {
+    const rounds = all.slice(i * R, i * R + R), les = { groups: null, rounds };
+    giveRoles(s, historyOf(s, saved.concat(out)), rounds);
+    out.push(les);
+  }
+  return out;
+}
+</script>
+
+<script>
+"use strict";
+/* ===== 画面の部分 ===== */
+const KEY = "taiiku-match-maker-v1", $ = id => document.getElementById(id);
+const esc = x => String(x).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const IN = ["審判", "得点係", "応援", "作戦タイム", "記録"], OUT = ["休憩", "作戦タイム", "練習", "審判", "得点係", "応援"];
+const defaults = () => ({ kind: "plain", n: 8, letters: 4, bro: "avoid", courts: 2, k: 2, per: 3, form: "all", gsize: 4, span: "one", rounds: 4, hours: 4,
+  inRoles: ["審判", "得点係"], outRoles: ["休憩", "作戦タイム"], myRoles: [], names: {} });
+const uid = () => Date.now().toString(36) + rnd(1e6).toString(36);
+const newUnit = (name, base) => ({ id: uid(), name, set: base ? JSON.parse(JSON.stringify(base)) : defaults(), lessons: [] });
+let db, preview = null, busy = false, lastErr = "";
+
+function clean(d) {   // 読み込んだ中身を確かめて、使える形だけ受け取る
+  if (!d || !Array.isArray(d.units) || !d.units.length) return null;
+  const int = (v, lo, hi, df) => Number.isInteger(v) && v >= lo && v <= hi ? v : df;
+  const pick = (v, a) => a.includes(v) ? v : a[0];
+  const strs = a => Array.isArray(a) ? a.filter(x => typeof x === "string" && x).map(x => x.slice(0, 12)) : [];
+  const units = d.units.map(u => {
+    const q = u.set || {}, z = defaults();
+    const set = { kind: pick(q.kind, ["plain", "bro"]), n: int(q.n, 3, 16, 8), letters: int(q.letters, 2, 8, 4), bro: pick(q.bro, ["avoid", "turn", "free"]),
+      courts: int(q.courts, 1, 8, 2), k: int(q.k, 2, 8, 2), per: int(q.per, 2, 16, 3), form: pick(q.form, ["all", "group"]), gsize: int(q.gsize, 3, 8, 4),
+      span: pick(q.span, ["one", "all"]), rounds: int(q.rounds, 1, 20, 4), hours: int(q.hours, 2, 15, 4),
+      inRoles: strs(q.inRoles), outRoles: strs(q.outRoles), myRoles: strs(q.myRoles), names: {} };
+    if (!set.inRoles.length) set.inRoles = z.inRoles;
+    if (!set.outRoles.length) set.outRoles = z.outRoles;
+    for (const m of ["plain", "bro"]) if (q.names && Array.isArray(q.names[m])) set.names[m] = Array.from({ length: 16 }, (_, i) => String(q.names[m][i] || "").slice(0, 12));
+    const n = teamCount(set), ok = t => Number.isInteger(t) && t >= 0 && t < n;
+    const who = a => (a || []).map(x => { if (!ok(x.t)) throw 0; return { t: x.t, role: String(x.role || "").slice(0, 12) }; });
+    const team = a => { if (!Array.isArray(a) || !a.every(ok)) throw 0; return a.slice(); };
+    const lessons = (u.lessons || []).map(l => ({ id: uid(), date: /^\d{4}-\d\d-\d\d$/.test(l.date) ? l.date : "", groups: l.groups ? l.groups.map(team) : null,
+      rounds: l.rounds.slice(0, 20).map(r => ({ skip: !!r.skip, courts: r.courts.map(c => ({ teams: team(c.teams), help: who(c.help) })), off: who(r.off) })) }));
+    return { id: uid(), name: String(u.name || "単元").slice(0, 40), set, lessons };
+  });
+  return { units, cur: units[int(d.units.findIndex(u => u.id === d.cur), 0, units.length - 1, 0)].id };
+}
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { }
+  if (raw) { try { db = clean(JSON.parse(raw)); } catch (e) { db = null; } if (!db) { try { localStorage.setItem(KEY + "-old", raw); } catch (e) { } } }
+  if (!db) { const u = newUnit("単元1"); db = { units: [u], cur: u.id }; }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); $("fatal").innerHTML = ""; }
+  catch (e) { $("fatal").innerHTML = '<div class="err">この端末に記録を残せませんでした。下の「控えを保存する」で控えをとってください。</div>'; }
+}
+const unit = () => db.units.find(u => u.id === db.cur) || db.units[0];
+function defName(s, i) { return isBro(s) ? LETTERS[i >> 1] + (i % 2 + 1) : LETTERS[i]; }
+function nameOf(s, i) { return ((s.names[s.kind] || [])[i] || "").trim() || defName(s, i); }
+
+/* --- 決めること --- */
+function opt(name, val, label, cur, dis) { return `<label><input type="radio" name="${name}" value="${val}" ${cur === val ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`; }
+function sel(name, lo, hi, cur, unitText, dis) {
+  let o = ""; for (let i = lo; i <= hi; i++) o += `<option ${i === cur ? "selected" : ""}>${i}</option>`;
+  return `<span><select data-num="${name}" ${dis ? "disabled" : ""} aria-label="${name}">${o}</select> ${unitText}</span>`;
+}
+const field = (lab, body) => `<div class="field"><div class="lab">${lab}</div><div>${body}</div></div>`;
+function roleBox(s, key, list) {
+  return `<div class="opts">` + [...new Set(list.concat(s.myRoles, s[key]))].map(r => `<label><input type="checkbox" data-role="${key}" value="${esc(r)}" ${s[key].includes(r) ? "checked" : ""}>${esc(r)}</label>`).join("") + `</div>`;
+}
+function renderForm() {
+  const s = unit().set, lock = unit().lessons.length > 0, n = teamCount(s);
+  let h = field("チームの作り方", `<div class="opts">${opt("kind", "plain", "ふつう（A、B、C…）", s.kind, lock)}${opt("kind", "bro", "兄弟チーム（A1、A2、B1、B2…）", s.kind, lock)}</div>`
+    + (lock ? `<p class="note">記録があるので、チームの作り方と数は変えられません。変えるときは「新しい単元」を作ってください。</p>` : ""));
+  h += field("チームの数", isBro(s) ? sel("letters", 2, 8, s.letters, `組の兄弟（全部で${n}チーム）`, lock) : sel("n", 3, 16, s.n, "チーム", lock));
+  h += field("チームの名前", `<div class="opts">` + Array.from({ length: n }, (_, i) => `<input type="text" class="team" maxlength="12" data-team="${i}" value="${esc(nameOf(s, i))}" aria-label="${defName(s, i)}の名前">`).join("") + `</div>`);
+  if (isBro(s)) h += field("兄弟チームの決まり", `<div class="opts">${opt("bro", "avoid", "兄弟は当たらない", s.bro)}${opt("bro", "turn", "当たらない＋試合と係を交代", s.bro)}${opt("bro", "free", "兄弟も当たってよい", s.bro)}</div>`
+    + (isTurn(s) ? `<p class="note">A1が試合のとき、A2は同じコートで係をします。次の回は入れ替わります。</p>` : ""));
+  h += field("コートの数", sel("courts", 1, 8, s.courts, "コート"));
+  h += field("1試合で戦うチーム", sel("k", 2, 8, s.k, s.k === 2 ? "チーム（1対1の対戦）" : "チームが同時に戦う"));
+  h += field("1コートに入るチーム", isTurn(s) ? `${s.k * 2}チーム（試合${s.k}＋係${s.k}）` : sel("per", s.k, Math.max(s.k, Math.min(16, s.k + 4)), perCourt(s), `チーム（試合${s.k}＋係${perCourt(s) - s.k}）`));
+  h += field("総当たりの形", `<div class="opts">${opt("form", "all", "全部のチームで総当たり", s.form)}${opt("form", "group", "グループに分けて総当たり", s.form)}</div>`
+    + (s.form === "group" ? `<p>1グループ ${sel("gsize", 3, 8, s.gsize, "チーム")}</p><p class="note">${groupSizes(s).length}グループ（${groupSizes(s).join("、")}チーム）に分けます。グループは時間ごとに変わります。</p>` : ""));
+  if (perCourt(s) > s.k) h += field("コートの中の係", roleBox(s, "inRoles", IN));
+  h += field("コートの外のチームがすること", roleBox(s, "outRoles", OUT) + `<div class="bar" style="margin-top:8px"><input type="text" id="roleNew" maxlength="12" placeholder="ほかの役割"><button class="sub" id="roleAdd">選べるようにする</button></div>`);
+  h += field("1時間の試合の回数", sel("rounds", 1, 20, s.rounds, "回"));
+  h += field("一度に組む時間", `<div class="opts">${opt("span", "one", "1時間分だけ", s.span)}${opt("span", "all", "まとめて組む", s.span)}${s.span === "all" ? sel("hours", 2, 15, s.hours, "時間分") : ""}</div>`);
+  $("form").innerHTML = h;
+  renderCalc();
+}
+function renderCalc() {
+  const s = unit().set, e = checkSettings(s), C = usableCourts(s);
+  $("go").disabled = !!e || busy;
+  if (e) { $("calc").innerHTML = `<div class="err">${e}</div>`; return; }
+  const L = []; const p = possiblePairs(s);
+  if (s.k === 2) {
+    if (s.form === "group") L.push(`どのグループも総当たりを終えるには、1時間に${groupRoundsNeeded(s)}回必要です（今は${s.rounds}回）。`);
+    else L.push(`全部の対戦は${p}試合です。1時間に${C * s.rounds}試合できるので、一回りするのに約${Math.ceil(p / (C * s.rounds))}時間かかります。`);
+  } else L.push(`1時間に${C * s.rounds}試合します。同じ相手となるべく重ならないように組みます。`);
+  if (C < s.courts) L.push(`チームの数が足りないので、使うのは${C}コートです。`);
+  else if (!isTurn(s) && perCourt(s) > s.k && C * perCourt(s) > teamCount(s)) L.push("チームの数が足りないので、係が少ないコートがあります。");
+  if (isTurn(s) && s.rounds % 2) L.push("兄弟が同じ数だけ試合をするには、1時間の回数を2、4、6…にしてください。");
+  $("calc").innerHTML = `<div class="info">${L.join("<br>")}</div>`;
+}
+function groupRoundsNeeded(s) {
+  const need = groupSizes(s).map(x => x * (x - 1) / 2);
+  for (let r = 0; r < 200; r++) { layoutFor(s, r).sig.split(",").forEach(d => need[+d]--); if (need.every(x => x <= 0)) return r + 1; }
+  return 200;
+}
+
+/* --- 対戦表 --- */
+function repeats(s, before, les) {   // 何回目の対戦かを調べる
+  const h = historyOf(s, before), n = h.n, out = [];
+  les.rounds.forEach(r => out.push(r.courts.map(c => {
+    if (r.skip) return 0;
+    if (c.teams.length > 2) { const m = c.teams.reduce((a, t) => a | 1 << t, 0), x = (h.sets.get(m) || 0) + 1; h.sets.set(m, x); return x; }
+    const [a, b] = c.teams; return h.pair[b * n + a] = ++h.pair[a * n + b];
+  })));
+  return out;
+}
+const vsHtml = (s, c) => c.teams.map(t => esc(nameOf(s, t))).join(c.teams.length === 2 ? "<i>対</i>" : "<i>・</i>");
+function rolesHtml(s, list) {
+  const m = new Map(); list.forEach(x => m.set(x.role, (m.get(x.role) || []).concat(nameOf(s, x.t))));
+  return [...m].map(([r, a]) => `<span>${esc(r)}：${a.map(esc).join("、")}</span>`).join("");
+}
+function lessonTable(s, les, rep, act) {
+  const C = Math.max(...les.rounds.map(r => r.courts.length)), off = les.rounds.some(r => r.off.length);
+  let h = `<div class="scroll"><table><tr><th>回</th>` + Array.from({ length: C }, (_, c) => `<th>コート${c + 1}</th>`).join("") + (off ? "<th>コートの外</th>" : "") + (act ? "<th></th>" : "") + "</tr>";
+  les.rounds.forEach((r, i) => {
+    h += `<tr class="${r.skip ? "skip" : ""}"><th>${i + 1}</th>` + Array.from({ length: C }, (_, c) => { const q = r.courts[c]; return q ? `<td><div class="vs">${vsHtml(s, q)}${rep && rep[i][c] > 1 ? `<span class="again">${rep[i][c]}回目</span>` : ""}</div><div class="role">${rolesHtml(s, q.help)}</div></td>` : "<td></td>"; }).join("");
+    if (off) h += `<td class="role">${rolesHtml(s, r.off)}</td>`;
+    if (act) h += `<td class="act"><button class="sub" data-skip="${i}">${r.skip ? "できたに戻す" : "できなかった"}</button></td>`;
+    h += "</tr>";
+  });
+  return h + "</table></div>";
+}
+const groupLine = (s, les) => les.groups ? `<p class="note">` + les.groups.map((g, i) => `グループ${i + 1}：${g.map(t => esc(nameOf(s, t))).join("、")}`).join("　／　") + "</p>" : "";
+function playLine(s, les) {
+  const p = Array(teamCount(s)).fill(0); les.rounds.forEach(r => { if (!r.skip) r.courts.forEach(c => c.teams.forEach(t => p[t]++)); });
+  const lo = Math.min(...p), hi = Math.max(...p);
+  return `<p class="note">` + (lo === hi ? `試合の数：どのチームも${lo}試合` : `試合の数：` + p.map((x, i) => `${esc(nameOf(s, i))} ${x}`).join("、")) + "</p>";
+}
+function renderPreview() {
+  const u = unit(), s = u.set;
+  if (busy) { $("preview").innerHTML = '<div class="info">組んでいます…</div>'; return; }
+  if (lastErr) { $("preview").innerHTML = `<div class="err">${esc(lastErr)}</div>`; return; }
+  if (!preview) { $("preview").innerHTML = ""; return; }
+  let body = "", again = 0;
+  preview.forEach((les, i) => {
+    const rep = repeats(s, u.lessons.concat(preview.slice(0, i)), les); again += rep.flat().filter(x => x > 1).length;
+    body += `<div class="lesson"><h3>${u.lessons.length + i + 1}時間目</h3>${groupLine(s, les)}${lessonTable(s, les, rep)}${playLine(s, les)}</div>`;
+  });
+  let msg = "";
+  if (again) {
+    const why = s.form === "all" && s.k === 2 && unmetCount(s, u.lessons.concat(preview)) === 0 ? "総当たりが一回りしたので、同じ対戦が" : "同じ組み合わせが";
+    msg = `<div class="warn">${why}${again}試合あります。「2回目」などの印が付いた試合です。</div>`;
+  } else msg = `<div class="info">この単元の中で、同じ組み合わせの試合はありません。</div>`;
+  $("preview").innerHTML = msg + body + `<div class="bar" style="margin-top:14px"><button class="big" id="fix">これに決めて記録に残す</button><button class="sub" id="redo">組み直す</button></div>`;
+}
+function unmetCount(s, lessons) {
+  const h = historyOf(s, lessons), n = h.n; let c = 0;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (!(noMeet(s) && (a ^ 1) === b) && !h.pair[a * n + b]) c++;
+  return c;
+}
+function renderRecords() {
+  const u = unit(), s = u.set, n = teamCount(s);
+  if (!u.lessons.length) { $("records").innerHTML = '<p class="note">まだ記録はありません。対戦を組んで「これに決めて記録に残す」を押すと、ここに残ります。</p>'; return; }
+  let h = `<div class="bar"><button class="sub" id="printAll">全部の時間を印刷する</button></div>`;
+  u.lessons.forEach((les, i) => {
+    h += `<div class="lesson" data-les="${les.id}"><div class="bar"><h3>${i + 1}時間目</h3><input type="date" value="${les.date}" aria-label="日付"><button data-act="show">大きく見せる</button><button class="sub" data-act="print">印刷する</button><button class="danger" data-act="del">消す</button></div>`
+      + groupLine(s, les) + lessonTable(s, les, repeats(s, u.lessons.slice(0, i), les), true) + playLine(s, les) + "</div>";
+  });
+  const hi = historyOf(s, u.lessons);
+  h += `<details style="margin-top:12px" open><summary>当たった回数の一覧（まだ当たっていない組み合わせ：${unmetCount(s, u.lessons)}組）</summary><div class="scroll"><table class="grid"><tr><th></th>` + Array.from({ length: n }, (_, b) => `<th>${esc(nameOf(s, b))}</th>`).join("") + "</tr>";
+  for (let a = 0; a < n; a++) h += `<tr><th>${esc(nameOf(s, a))}</th>` + Array.from({ length: n }, (_, b) => { const x = hi.pair[a * n + b]; return a === b || (noMeet(s) && (a ^ 1) === b && !x) ? '<td class="x">－</td>' : `<td class="c${Math.min(2, x)}">${x}</td>`; }).join("") + "</tr>";
+  $("records").innerHTML = h + "</table></div></details>";
+}
+function renderUnits() { $("unitSel").innerHTML = db.units.map(u => `<option value="${u.id}" ${u.id === db.cur ? "selected" : ""}>${esc(u.name)}</option>`).join(""); }
+function renderAll() { renderUnits(); renderForm(); renderPreview(); renderRecords(); }
+function changed(keepForm) { preview = null; lastErr = ""; save(); if (!keepForm) renderForm(); renderPreview(); }
+
+function run() {
+  if (busy) return;
+  busy = true; preview = null; lastErr = ""; renderCalc(); renderPreview();
+  const u = unit();
+  setTimeout(() => {
+    try { preview = makeLessons(u.set, u.lessons); } catch (e) { lastErr = "うまく組めませんでした。もう一度押してください。"; console.error(e); }
+    busy = false; renderCalc(); renderPreview();
+    $("preview").scrollIntoView({ block: "start" });
+  }, 50);
+}
+function today() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+/* --- 大きく見せる --- */
+let view = null;
+function renderShow() {
+  const el = $("show"); el.classList.toggle("on", !!view); document.body.style.overflow = view ? "hidden" : "";
+  if (!view) { el.innerHTML = ""; return; }
+  const u = unit(), s = u.set, i = u.lessons.findIndex(l => l.id === view.id), les = u.lessons[i], r = les.rounds[view.r];
+  const btn = (a, t, d) => `<button data-v="${a}" ${d ? "disabled" : ""}>${t}</button>`;
+  if (view.list) el.innerHTML = `<div class="top"><h2>${i + 1}時間目</h2><div class="bar">${btn("one", "1回ずつ見せる")}${btn("close", "閉じる")}</div></div><div class="full">${lessonTable(s, les)}</div>`;
+  else el.innerHTML = `<div class="top"><h2>第${view.r + 1}試合</h2><div class="bar">${btn("prev", "前の試合", view.r === 0)}${btn("next", "次の試合", view.r === les.rounds.length - 1)}${btn("list", "一覧")}${btn("close", "閉じる")}</div></div>`
+    + `<div id="courts">` + r.courts.map((c, x) => `<div class="court"><div class="cn">コート${x + 1}</div><div class="names ${c.teams.length > 2 ? "many" : ""}">${vsHtml(s, c)}</div><div class="hp">${rolesHtml(s, c.help)}</div></div>`).join("") + `</div><div id="offs">${rolesHtml(s, r.off)}</div>`;
+}
+function doPrint(list) {
+  const u = unit(), s = u.set;
+  $("print").innerHTML = list.map(les => `<section><h2>${esc(u.name)}　${u.lessons.indexOf(les) + 1}時間目${les.date ? "　" + (+les.date.slice(5, 7)) + "月" + (+les.date.slice(8)) + "日" : ""}</h2>${groupLine(s, les)}${lessonTable(s, les)}</section>`).join("");
+  window.print();
+}
+
+/* --- 操作 --- */
+$("form").addEventListener("change", e => {
+  const t = e.target, s = unit().set;
+  if (t.id === "roleNew") return;
+  if (t.dataset.team !== undefined) {
+    const a = s.names[s.kind] = s.names[s.kind] || Array(16).fill(""), i = +t.dataset.team, v = t.value.trim();
+    if (v && v !== defName(s, i) && Array.from({ length: teamCount(s) }, (_, j) => j).some(j => j !== i && nameOf(s, j) === v)) alert("同じ名前のチームがあります。別の名前にしてください。");
+    else a[i] = v === defName(s, i) ? "" : v;
+    t.value = nameOf(s, i); save(); renderPreview(); renderRecords(); return;
+  }
+  if (t.dataset.role) {
+    const a = s[t.dataset.role];
+    if (t.checked) a.push(t.value); else if (a.length > 1) a.splice(a.indexOf(t.value), 1); else { t.checked = true; alert("役割は1つ以上選んでください。"); return; }
+    changed(true); return;
+  }
+  if (t.dataset.num) { const extra = s.per - s.k; s[t.dataset.num] = +t.value; if (t.dataset.num === "k") s.per = Math.min(16, s.k + Math.max(0, extra)); }
+  else if (t.type === "radio") s[t.name] = t.value;
+  changed();
+});
+$("form").addEventListener("click", e => {
+  if (e.target.id !== "roleAdd") return;
+  const s = unit().set, v = $("roleNew").value.trim(); if (!v) return;
+  if (!s.myRoles.includes(v)) s.myRoles.push(v);
+  if (!s.outRoles.includes(v)) s.outRoles.push(v);
+  changed();
+});
+$("go").onclick = run;
+$("preview").addEventListener("click", e => {
+  if (e.target.id === "redo") run();
+  if (e.target.id === "fix" && preview) {
+    const u = unit(), one = preview.length === 1;
+    preview.forEach(l => u.lessons.push({ id: uid(), date: one ? today() : "", groups: l.groups, rounds: l.rounds }));
+    preview = null; save(); renderAll(); $("records").scrollIntoView({ block: "start" });
+  }
+});
+$("records").addEventListener("click", e => {
+  const b = e.target.closest("button"), u = unit(); if (!b) return;
+  if (b.id === "printAll") return doPrint(u.lessons);
+  const les = u.lessons.find(l => l.id === b.closest("[data-les]").dataset.les);
+  if (b.dataset.skip !== undefined) { const r = les.rounds[+b.dataset.skip]; r.skip = !r.skip; changed(); renderRecords(); }
+  else if (b.dataset.act === "show") { view = { id: les.id, r: 0, list: false }; renderShow(); }
+  else if (b.dataset.act === "print") doPrint([les]);
+  else if (b.dataset.act === "del" && confirm((u.lessons.indexOf(les) + 1) + "時間目の記録を消しますか？")) { u.lessons.splice(u.lessons.indexOf(les), 1); changed(); renderRecords(); }
+});
+$("records").addEventListener("change", e => { if (e.target.type === "date") { unit().lessons.find(l => l.id === e.target.closest("[data-les]").dataset.les).date = e.target.value; save(); } });
+$("show").addEventListener("click", e => {
+  const a = e.target.dataset.v; if (!a) return;
+  if (a === "close") view = null; else if (a === "prev") view.r--; else if (a === "next") view.r++; else view.list = a === "list";
+  renderShow();
+});
+document.addEventListener("keydown", e => {
+  if (!view) return; const max = unit().lessons.find(l => l.id === view.id).rounds.length - 1;
+  if (e.key === "Escape") view = null; else if (e.key === "ArrowRight" && view.r < max) view.r++; else if (e.key === "ArrowLeft" && view.r > 0) view.r--; else return;
+  renderShow();
+});
+$("unitSel").onchange = e => { db.cur = e.target.value; preview = null; lastErr = ""; save(); renderAll(); };
+$("unitNew").onclick = () => { const v = prompt("新しい単元の名前（例：バスケットボール）"); if (!v || !v.trim()) return; const u = newUnit(v.trim().slice(0, 40), unit().set); db.units.push(u); db.cur = u.id; preview = null; save(); renderAll(); };
+$("unitRename").onclick = () => { const v = prompt("単元の名前", unit().name); if (!v || !v.trim()) return; unit().name = v.trim().slice(0, 40); save(); renderUnits(); };
+$("unitDel").onclick = () => {
+  if (!confirm("「" + unit().name + "」と、その記録を全部消しますか？")) return;
+  db.units = db.units.filter(u => u !== unit()); if (!db.units.length) db.units.push(newUnit("単元1"));
+  db.cur = db.units[0].id; preview = null; save(); renderAll();
+};
+$("backup").onclick = () => {
+  const a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: "application/json" }));
+  a.href = url; a.download = "対戦メーカー_控え_" + today() + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+$("restoreBtn").onclick = () => $("restore").click();
+$("restore").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let d = null; try { d = clean(JSON.parse(await f.text())); } catch (x) { }
+  if (!d) return alert("このファイルは読み込めませんでした。対戦メーカーの控えを選んでください。");
+  if (!confirm("今の記録は全部なくなり、控えの中身に入れ替わります。よいですか？")) return;
+  db = d; preview = null; save(); renderAll();
+};
+load(); renderAll();
+</script>
+</body>
+</html>
