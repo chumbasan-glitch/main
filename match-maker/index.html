@@ -15,7 +15,8 @@
     h2 { font-size: 18px; margin: 0 0 10px; }
     h3 { font-size: 16px; margin: 0; }
     .card { background: #fff; padding: 16px; margin-bottom: 16px; border-radius: 10px; border: 1px solid #dbe2de; }
-    .field { display: grid; grid-template-columns: 190px 1fr; gap: 6px 14px; padding: 10px 0; border-top: 1px solid #edf0ee; }
+    .field { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 6px 14px; padding: 10px 0; border-top: 1px solid #edf0ee; }
+    .field > div { min-width: 0; }
     .field > .lab { font-weight: bold; padding-top: 6px; }
     .opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .opts label { border: 1px solid #b9c5bf; border-radius: 8px; padding: 6px 12px; cursor: pointer; background: #fff; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
@@ -49,6 +50,7 @@
     td.act button { font-size: 13px; padding: 4px 8px; min-height: 34px; white-space: nowrap; }
     table.grid { width: auto; }
     table.grid td, table.grid th { min-width: 40px; padding: 4px 6px; }
+    table.pickg td { padding: 0; } table.pickg label { display: flex; justify-content: center; align-items: center; min-width: 48px; min-height: 44px; cursor: pointer; } table.pickg input { width: 20px; height: 20px; }
     td.c0 { color: #9aa7a1; } td.c1 { background: #d5eedf; } td.c2 { background: #ffe3a0; font-weight: bold; } td.x { background: #e2e6e4; color: #77837d; }
     details summary { cursor: pointer; font-weight: bold; padding: 6px 0; }
     #print { display: none; }
@@ -70,7 +72,7 @@
     #show table { background: #fff; color: #17352a; font-size: clamp(16px, 2vw, 26px); }
     #show table .vs { font-size: 1.2em; } #show table .role { font-size: .85em; }
     #show .full { flex: 1; margin: 2vh 0; }
-    @media (max-width: 640px) { .field { grid-template-columns: 1fr; } body { padding: 10px; } }
+    @media (max-width: 640px) { .field { grid-template-columns: minmax(0, 1fr); } body { padding: 10px; } }
     @media print {
       @page { size: A4 landscape; margin: 12mm; }
       body { background: #fff; padding: 0; max-width: none; color: #000; }
@@ -128,11 +130,14 @@ const noMeet = s => isBro(s) && s.bro !== "free";
 const isTurn = s => isBro(s) && s.bro === "turn";   // 兄弟で役割を交代
 const teamCount = s => isBro(s) ? s.letters * 2 : s.n;
 const perCourt = s => isTurn(s) ? s.k * 2 : Math.max(s.k, s.per);
+const isSelf = s => s.form === "group" && s.gby === "self";   // グループを自分で決める
+const evenSizes = (n, g) => Array.from({ length: g }, (_, i) => Math.floor(n / g) + (i < n % g ? 1 : 0));
+const ownGroups = s => Array.from({ length: s.gnum }, (_, g) => Array.from({ length: teamCount(s) }, (_, t) => t).filter(t => s.gof[t] === g));
 function groupSizes(s) {
   const n = teamCount(s);
   if (s.form !== "group") return [n];
-  const g = Math.max(1, Math.round(n / s.gsize));
-  return Array.from({ length: g }, (_, i) => Math.floor(n / g) + (i < n % g ? 1 : 0));
+  if (isSelf(s)) return ownGroups(s).map(g => g.length);
+  return evenSizes(n, Math.max(1, Math.round(n / s.gsize)));
 }
 function usableCourts(s) {
   if (isTurn(s)) return Math.min(s.courts, Math.floor(s.letters / s.k));
@@ -144,6 +149,13 @@ function checkSettings(s) {
   if (noMeet(s) && s.k > s.letters) return "兄弟が当たらないようにするには、1試合で戦うチームの数を" + s.letters + "以下にしてください。";
   if (s.form === "group") {
     if (isTurn(s)) return "「グループに分けて総当たり」と「兄弟で役割を交代」は、一緒に使えません。兄弟は別々のグループに入るためです。どちらかを変えてください。";
+    if (isSelf(s)) {
+      const gs = ownGroups(s), few = gs.findIndex(g => g.length < s.k);
+      if (few >= 0) return "グループ" + (few + 1) + "が" + gs[few].length + "チームです。" + s.k + "チーム以上入れるか、グループの数を減らしてください。";
+      const same = noMeet(s) ? gs.findIndex(g => g.some(t => g.includes(t ^ 1))) : -1;
+      if (same >= 0) return "グループ" + (same + 1) + "に兄弟チームが一緒に入っています。別々のグループにするか、「兄弟も当たってよい」を選んでください。";
+      return "";
+    }
     if (sizes.length < 2) return "グループが1つしかできません。1グループのチーム数を減らしてください。";
     if (noMeet(s) && sizes[0] > s.letters) return "兄弟を別々のグループにするには、1グループのチーム数を" + s.letters + "以下にしてください。";
     if (sizes[sizes.length - 1] < s.k) return "1グループのチーム数が、1試合で戦うチームの数より少なくなっています。";
@@ -191,8 +203,8 @@ const rnd = n => Math.floor(Math.random() * n);
 function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /* グループ分け：過去に同じグループになった回数が少ない分け方を探す */
-function makeGroups(s, h) {
-  const n = h.n, sizes = groupSizes(s), of = [];
+function makeGroups(s, h, sizes = groupSizes(s)) {
+  const n = h.n, of = [];
   sizes.forEach((x, g) => { for (let i = 0; i < x; i++) of.push(g); });
   const split = p => sizes.map((_, g) => p.filter((_, i) => of[i] === g));
   const cost = p => {
@@ -356,7 +368,7 @@ function makeLessons(s, saved, speed = 1) {
   const h = historyOf(s, saved);
   if (s.form === "group") {
     for (let i = 0; i < count; i++) {
-      const groups = makeGroups(s, h);
+      const groups = isSelf(s) ? ownGroups(s) : makeGroups(s, h);
       const rounds = solve(s, h, R, R, groups, Math.max(300, 1500 / count) * speed);
       const les = { groups, rounds };
       giveRoles(s, historyOf(s, saved.concat(out)), rounds);
@@ -386,7 +398,7 @@ function makeLessons(s, saved, speed = 1) {
 const KEY = "taiiku-match-maker-v1", $ = id => document.getElementById(id);
 const esc = x => String(x).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const IN = ["審判", "得点係", "応援", "作戦タイム", "記録"], OUT = ["休憩", "作戦タイム", "練習", "審判", "得点係", "応援"];
-const defaults = () => ({ kind: "plain", n: 8, letters: 4, bro: "avoid", courts: 2, k: 2, per: 3, form: "all", gsize: 4, span: "one", rounds: 4, hours: 4,
+const defaults = () => ({ kind: "plain", n: 8, letters: 4, bro: "avoid", courts: 2, k: 2, per: 3, form: "all", gsize: 4, gby: "auto", gnum: 2, gof: [], span: "one", rounds: 4, hours: 4,
   inRoles: ["審判", "得点係"], outRoles: ["休憩", "作戦タイム"], myRoles: [], names: {} });
 const uid = () => Date.now().toString(36) + rnd(1e6).toString(36);
 const newUnit = (name, base) => ({ id: uid(), name, set: base ? JSON.parse(JSON.stringify(base)) : defaults(), lessons: [] });
@@ -400,12 +412,13 @@ function clean(d) {   // 読み込んだ中身を確かめて、使える形だ�
   const units = d.units.map(u => {
     const q = u.set || {}, z = defaults();
     const set = { kind: pick(q.kind, ["plain", "bro"]), n: int(q.n, 3, 16, 8), letters: int(q.letters, 2, 8, 4), bro: pick(q.bro, ["avoid", "turn", "free"]),
-      courts: int(q.courts, 1, 8, 2), k: int(q.k, 2, 8, 2), per: int(q.per, 2, 16, 3), form: pick(q.form, ["all", "group"]), gsize: int(q.gsize, 3, 8, 4),
+      courts: int(q.courts, 1, 8, 2), k: int(q.k, 2, 8, 2), per: int(q.per, 2, 16, 3), form: pick(q.form, ["all", "group"]), gsize: int(q.gsize, 3, 8, 4), gby: pick(q.gby, ["auto", "self"]), gnum: int(q.gnum, 2, 8, 2), gof: Array.isArray(q.gof) ? q.gof.slice(0, 16).map(x => int(x, 0, 7, 0)) : [],
       span: pick(q.span, ["one", "all"]), rounds: int(q.rounds, 1, 20, 4), hours: int(q.hours, 2, 15, 4),
       inRoles: strs(q.inRoles), outRoles: strs(q.outRoles), myRoles: strs(q.myRoles), names: {} };
     if (!set.inRoles.length) set.inRoles = z.inRoles;
     if (!set.outRoles.length) set.outRoles = z.outRoles;
     for (const m of ["plain", "bro"]) if (q.names && Array.isArray(q.names[m])) set.names[m] = Array.from({ length: 16 }, (_, i) => String(q.names[m][i] || "").slice(0, 12));
+    if (set.gby === "self" && !gofOk(set)) set.gby = "auto";
     const n = teamCount(set), ok = t => Number.isInteger(t) && t >= 0 && t < n;
     const who = a => (a || []).map(x => { if (!ok(x.t)) throw 0; return { t: x.t, role: String(x.role || "").slice(0, 12) }; });
     const team = a => { if (!Array.isArray(a) || !a.every(ok)) throw 0; return a.slice(); };
@@ -430,6 +443,19 @@ function defName(s, i) { return isBro(s) ? LETTERS[i >> 1] + (i % 2 + 1) : LETTE
 function nameOf(s, i) { return ((s.names[s.kind] || [])[i] || "").trim() || defName(s, i); }
 
 /* --- 決めること --- */
+const maxGroups = s => Math.max(2, Math.min(8, Math.floor(teamCount(s) / 2)));
+const gofOk = s => s.gnum <= maxGroups(s) && s.gof.length === teamCount(s) && s.gof.every(g => g < s.gnum);
+function fillGroups(s, lessons) {   // まずおまかせで入れておき、そこから動かしてもらう
+  s.gnum = Math.min(s.gnum, maxGroups(s)); s.gof = [];
+  makeGroups(s, historyOf(s, lessons), evenSizes(teamCount(s), s.gnum)).forEach((g, i) => g.forEach(t => s.gof[t] = i));
+}
+function groupBox(s) {
+  let h = `<div class="opts" style="margin-top:8px">${opt("gby", "auto", "グループはおまかせ", s.gby)}${opt("gby", "self", "グループを自分で決める", s.gby)}</div>`;
+  if (s.gby !== "self") return h + `<p>1グループ ${sel("gsize", 3, 8, s.gsize, "チーム")}</p><p class="note">${groupSizes(s).length}グループ（${groupSizes(s).join("、")}チーム）に分けます。グループは時間ごとに変わります。</p>`;
+  h += `<p>グループの数 ${sel("gnum", 2, maxGroups(s), s.gnum, "グループ")}</p><div class="scroll"><table class="grid pickg"><tr><th></th>` + s.gof.map((_, t) => `<th>${esc(nameOf(s, t))}</th>`).join("") + "</tr>";
+  for (let g = 0; g < s.gnum; g++) h += `<tr><th>グループ${g + 1}</th>` + s.gof.map((x, t) => `<td class="${x === g ? "c1" : ""}"><label><input type="radio" name="gof${t}" data-gof="${t}" value="${g}" ${x === g ? "checked" : ""} aria-label="${esc(nameOf(s, t))}をグループ${g + 1}に入れる"></label></td>`).join("") + "</tr>";
+  return h + `</table></div><p class="note">チームごとに、入れるグループの丸を押してください。まとめて組むときは、どの時間も同じグループになります。</p><button class="sub" id="fillG">おまかせで入れ直す</button>`;
+}
 function opt(name, val, label, cur, dis) { return `<label><input type="radio" name="${name}" value="${val}" ${cur === val ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`; }
 function sel(name, lo, hi, cur, unitText, dis) {
   let o = ""; for (let i = lo; i <= hi; i++) o += `<option ${i === cur ? "selected" : ""}>${i}</option>`;
@@ -451,7 +477,7 @@ function renderForm() {
   h += field("1試合で戦うチーム", sel("k", 2, 8, s.k, s.k === 2 ? "チーム（1対1の対戦）" : "チームが同時に戦う"));
   h += field("1コートに入るチーム", isTurn(s) ? `${s.k * 2}チーム（試合${s.k}＋係${s.k}）` : sel("per", s.k, Math.max(s.k, Math.min(16, s.k + 4)), perCourt(s), `チーム（試合${s.k}＋係${perCourt(s) - s.k}）`));
   h += field("総当たりの形", `<div class="opts">${opt("form", "all", "全部のチームで総当たり", s.form)}${opt("form", "group", "グループに分けて総当たり", s.form)}</div>`
-    + (s.form === "group" ? `<p>1グループ ${sel("gsize", 3, 8, s.gsize, "チーム")}</p><p class="note">${groupSizes(s).length}グループ（${groupSizes(s).join("、")}チーム）に分けます。グループは時間ごとに変わります。</p>` : ""));
+    + (s.form === "group" ? groupBox(s) : ""));
   if (perCourt(s) > s.k) h += field("コートの中の係", roleBox(s, "inRoles", IN));
   h += field("コートの外のチームがすること", roleBox(s, "outRoles", OUT) + `<div class="bar" style="margin-top:8px"><input type="text" id="roleNew" maxlength="12" placeholder="ほかの役割"><button class="sub" id="roleAdd">選べるようにする</button></div>`);
   h += field("1時間の試合の回数", sel("rounds", 1, 20, s.rounds, "回"));
@@ -468,6 +494,7 @@ function renderCalc() {
     if (s.form === "group") L.push(`どのグループも総当たりを終えるには、1時間に${groupRoundsNeeded(s)}回必要です（今は${s.rounds}回）。`);
     else L.push(`全部の対戦は${p}試合です。1時間に${C * s.rounds}試合できるので、一回りするのに約${Math.ceil(p / (C * s.rounds))}時間かかります。`);
   } else L.push(`1時間に${C * s.rounds}試合します。同じ相手となるべく重ならないように組みます。`);
+  if (isSelf(s) && historyOf(s, unit().lessons).parts.has(partKey(ownGroups(s)))) L.push("このグループの分け方は、前の時間にも使っています。試合の順番は変えて組みます。");
   if (C < s.courts) L.push(`チームの数が足りないので、使うのは${C}コートです。`);
   else if (!isTurn(s) && perCourt(s) > s.k && C * perCourt(s) > teamCount(s)) L.push("チームの数が足りないので、係が少ないコートがあります。");
   if (isTurn(s) && s.rounds % 2) L.push("兄弟が同じ数だけ試合をするには、1時間の回数を2、4、6…にしてください。");
@@ -587,8 +614,9 @@ $("form").addEventListener("change", e => {
     const a = s.names[s.kind] = s.names[s.kind] || Array(16).fill(""), i = +t.dataset.team, v = t.value.trim();
     if (v && v !== defName(s, i) && Array.from({ length: teamCount(s) }, (_, j) => j).some(j => j !== i && nameOf(s, j) === v)) alert("同じ名前のチームがあります。別の名前にしてください。");
     else a[i] = v === defName(s, i) ? "" : v;
-    t.value = nameOf(s, i); save(); renderPreview(); renderRecords(); return;
+    t.value = nameOf(s, i); save(); if (isSelf(s)) renderForm(); renderPreview(); renderRecords(); return;
   }
+  if (t.dataset.gof !== undefined) { const y = scrollY; s.gof[+t.dataset.gof] = +t.value; changed(); scrollTo(0, y); return; }
   if (t.dataset.role) {
     const a = s[t.dataset.role];
     if (t.checked) a.push(t.value); else if (a.length > 1) a.splice(a.indexOf(t.value), 1); else { t.checked = true; alert("役割は1つ以上選んでください。"); return; }
@@ -596,9 +624,11 @@ $("form").addEventListener("change", e => {
   }
   if (t.dataset.num) { const extra = s.per - s.k; s[t.dataset.num] = +t.value; if (t.dataset.num === "k") s.per = Math.min(16, s.k + Math.max(0, extra)); }
   else if (t.type === "radio") s[t.name] = t.value;
+  if (isSelf(s) && (!gofOk(s) || t.dataset.num === "gnum")) fillGroups(s, unit().lessons);
   changed();
 });
 $("form").addEventListener("click", e => {
+  if (e.target.id === "fillG") { fillGroups(unit().set, unit().lessons); changed(); return; }
   if (e.target.id !== "roleAdd") return;
   const s = unit().set, v = $("roleNew").value.trim(); if (!v) return;
   if (!s.myRoles.includes(v)) s.myRoles.push(v);
