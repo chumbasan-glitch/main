@@ -7,12 +7,15 @@ function glyph(x,ch){x.fillStyle=INK;x.textAlign='center';x.textBaseline='middle
 function brush(x,pts,w0,w1){const seg=[];let L=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(d);L+=d;}
  x.fillStyle=INK;let acc=0;for(let i=1;i<pts.length;i++){const [ax,ay]=pts[i-1],[bx,by]=pts[i],n=Math.max(2,Math.ceil(seg[i-1]*6));
  for(let k=0;k<=n;k++){const t=k/n,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,w=w0+(w1-w0)*((acc+seg[i-1]*t)/L);x.beginPath();x.arc(px*S,py*S,w/2*S,0,7);x.fill();}acc+=seg[i-1];}}
-function make(ch,ops){const c=document.createElement('canvas');c.width=c.height=100*S;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,400,400);
+function pristine(ch){const t=document.createElement('canvas');t.width=t.height=400;if(ch)glyph(t.getContext('2d'),ch);return t;}
+function make(ch,ops){const P0=pristine(ch);const c=document.createElement('canvas');c.width=c.height=100*S;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,400,400);
  if(ch) glyph(x,ch);
  for(const o of ops){
   if(o.erase){x.fillStyle='#fff';const [a,b,w,h]=o.erase;x.fillRect(a*S,b*S,w*S,h*S);}
   if(o.brush) brush(x,o.brush,o.w0,o.w1);
+  if(o.ink){/* 縦の線のふちを、上と下のきれいな所をつないで、まっすぐにぬり直す */x.fillStyle=INK;x.beginPath();o.ink.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.poly){x.fillStyle='#fff';x.beginPath();o.poly.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
+  if(o.shift){/* もとの字の一部（線）を、上下左右に動かす */const [sx,sy,sw,sh]=o.shift,dx=o.dx||0,dy=o.dy||0;x.drawImage(P0,sx*S,sy*S,sw*S,sh*S,(sx+dx)*S,(sy+dy)*S,sw*S,sh*S);}
   if(o.part){/* 別の字の一部を、ここにはめこむ */const t=document.createElement('canvas');t.width=t.height=400;const y=t.getContext('2d');glyph(y,o.part);
    const [sx,sy,sw,sh]=o.src,[dx,dy,dw,dh]=o.dst||o.src;x.fillStyle='#fff';if(o.clear)x.fillRect(dx*S,dy*S,dw*S,dh*S);x.drawImage(t,sx*S,sy*S,sw*S,sh*S,dx*S,dy*S,dw*S,dh*S);}
  } return c;}
@@ -20,4 +23,10 @@ window.show=function(list){const o=document.getElementById('o');for(const [label
  const a=make(ok,[]),b=make(bad.ch,bad.ops);for(const c of [a,b]){c.style.cssText='width:200px;height:200px;border:1px solid #ccc'}const r=document.createElement('div');r.style.display='flex';r.style.gap='6px';r.append(a,b);
  const t=document.createElement('div');t.textContent=label;d.append(r,t);o.appendChild(d);}}
 window.make=make;
+/* 消した所を赤、足した所を青で見せる（1字を大きく） */
+window.diff=function(list){const o=document.getElementById('o');for(const [label,ok,bad] of list){const a=make(ok,[]),b=make(bad.ch,bad.ops);
+ const c=document.createElement('canvas');c.width=c.height=400;const x=c.getContext('2d'),A=a.getContext('2d').getImageData(0,0,400,400).data,B=b.getContext('2d').getImageData(0,0,400,400).data,D=x.createImageData(400,400);
+ for(let i=0;i<A.length;i+=4){const ka=A[i]<128,kb=B[i]<128;let r=255,g=255,bl=255;if(ka&&kb){r=g=bl=60}else if(ka){r=230;g=40;bl=40}else if(kb){r=30;g=90;bl=230}D.data[i]=r;D.data[i+1]=g;D.data[i+2]=bl;D.data[i+3]=255;}
+ x.putImageData(D,0,0);const d=document.createElement('div');d.style.cssText='display:flex;flex-direction:column;align-items:center';c.style.cssText='width:400px;height:400px;border:1px solid #ccc';b.style.cssText='width:400px;height:400px;border:1px solid #ccc';
+ const r=document.createElement('div');r.style.display='flex';r.style.gap='6px';r.append(c,b);const t=document.createElement('div');t.textContent=label;d.append(r,t);o.appendChild(d);}};
 </script>
