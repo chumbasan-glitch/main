@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href="klee.css"><body style="margin:0;background:#fff">
+<div id=o style="display:flex;flex-wrap:wrap;gap:6px"></div>
+<script>
+/* 1字を 100×100 の座標で：文字の大きさは 100 */
+const S=4;
+function base(ch){const c=document.createElement('canvas');c.width=c.height=100*S;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,400,400);
+ x.fillStyle='#111';x.textAlign='center';x.textBaseline='middle';x.font='600 '+(92*S)+'px "Klee One"';x.fillText(ch,50*S,52*S);return c;}
+window.grid=function(chs){for(const ch of chs){const c=base(ch),x=c.getContext('2d');x.strokeStyle='rgba(0,120,255,.35)';x.lineWidth=1;x.font='12px sans-serif';x.fillStyle='rgba(0,90,200,.9)';
+ for(let i=0;i<=100;i+=(window.STEP||10)){x.beginPath();x.moveTo(i*S,0);x.lineTo(i*S,400);x.moveTo(0,i*S);x.lineTo(400,i*S);x.stroke();x.fillText(i,i*S+2,10);x.fillText(i,2,i*S-2);}
+ document.getElementById('o').appendChild(c);}}
+</script>

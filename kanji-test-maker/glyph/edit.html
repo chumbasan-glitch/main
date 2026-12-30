@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href="klee.css"><body style="margin:0;background:#fff">
+<div id=o style="display:flex;flex-wrap:wrap;gap:10px;padding:10px;font:16px sans-serif"></div>
+<script>
+const S=4, INK='#111';
+function glyph(x,ch){x.fillStyle=INK;x.textAlign='center';x.textBaseline='middle';x.font='600 '+(92*S)+'px "Klee One"';x.fillText(ch,50*S,52*S);}
+/* 筆：点を順に置いて太さを変える */
+function brush(x,pts,w0,w1){const seg=[];let L=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(d);L+=d;}
+ x.fillStyle=INK;let acc=0;for(let i=1;i<pts.length;i++){const [ax,ay]=pts[i-1],[bx,by]=pts[i],n=Math.max(2,Math.ceil(seg[i-1]*6));
+ for(let k=0;k<=n;k++){const t=k/n,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,w=w0+(w1-w0)*((acc+seg[i-1]*t)/L);x.beginPath();x.arc(px*S,py*S,w/2*S,0,7);x.fill();}acc+=seg[i-1];}}
+function make(ch,ops){const c=document.createElement('canvas');c.width=c.height=100*S;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,400,400);
+ if(ch) glyph(x,ch);
+ for(const o of ops){
+  if(o.erase){x.fillStyle='#fff';const [a,b,w,h]=o.erase;x.fillRect(a*S,b*S,w*S,h*S);}
+  if(o.brush) brush(x,o.brush,o.w0,o.w1);
+  if(o.poly){x.fillStyle='#fff';x.beginPath();o.poly.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
+  if(o.part){/* 別の字の一部を、ここにはめこむ */const t=document.createElement('canvas');t.width=t.height=400;const y=t.getContext('2d');glyph(y,o.part);
+   const [sx,sy,sw,sh]=o.src,[dx,dy,dw,dh]=o.dst||o.src;x.fillStyle='#fff';if(o.clear)x.fillRect(dx*S,dy*S,dw*S,dh*S);x.drawImage(t,sx*S,sy*S,sw*S,sh*S,dx*S,dy*S,dw*S,dh*S);}
+ } return c;}
+window.show=function(list){const o=document.getElementById('o');for(const [label,ok,bad] of list){const d=document.createElement('div');d.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px';
+ const a=make(ok,[]),b=make(bad.ch,bad.ops);for(const c of [a,b]){c.style.cssText='width:200px;height:200px;border:1px solid #ccc'}const r=document.createElement('div');r.style.display='flex';r.style.gap='6px';r.append(a,b);
+ const t=document.createElement('div');t.textContent=label;d.append(r,t);o.appendChild(d);}}
+window.make=make;
+</script>
