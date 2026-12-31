@@ -17,8 +17,10 @@ function make(ch,ops){const P0=pristine(ch);const c=document.createElement('canv
    const W=400,mask=P0.getContext('2d').getImageData(0,0,W,W).data,img=x.getImageData(0,0,W,W),d=img.data;
    const clip=new Path2D();const cl=o.clip;clip.moveTo(cl[0][0]*S,cl[0][1]*S);for(let i=1;i<cl.length;i++)clip.lineTo(cl[i][0]*S,cl[i][1]*S);clip.closePath();
    const inC=new Uint8Array(W*W);for(let j=0;j<W;j++)for(let i=0;i<W;i++)inC[j*W+i]=x.isPointInPath(clip,i+.5,j+.5)?1:0;
-   const seen=new Uint8Array(W*W),q=[];const sx=Math.round(o.flood[0]*S),sy=Math.round(o.flood[1]*S);q.push(sy*W+sx);seen[sy*W+sx]=1;
-   const dark=p=>mask[p*4+3]>6;
+   const seen=new Uint8Array(W*W),q=[];const dark=p=>mask[p*4+3]>6;let sx=Math.round(o.flood[0]*S),sy=Math.round(o.flood[1]*S);
+   /* 目じるしの点が線の上にないときは、近くの線の上の点をさがす */
+   if(!dark(sy*W+sx)){let best=null;for(let r=1;r<=12&&!best;r++)for(let dj=-r;dj<=r&&!best;dj++)for(let di=-r;di<=r;di++){const p=(sy+dj)*W+(sx+di);if(dark(p)&&inC[p]){best=[sx+di,sy+dj];break;}}if(best){sx=best[0];sy=best[1];}else console.warn('flood seed not on a stroke',o.flood);}
+   q.push(sy*W+sx);seen[sy*W+sx]=1;
    while(q.length){const p=q.pop(),i=p%W,j=(p-i)/W;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(seen[np]||!inC[np]||!dark(np))continue;seen[np]=1;q.push(np);}}
    const R=o.grow||1;for(let j=0;j<W;j++)for(let i=0;i<W;i++){const p=j*W+i;if(!seen[p])continue;for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(!inC[np])continue;d[np*4]=d[np*4+1]=d[np*4+2]=255;d[np*4+3]=255;}}
    x.putImageData(img,0,0);}
@@ -26,7 +28,9 @@ function make(ch,ops){const P0=pristine(ch);const c=document.createElement('canv
   if(o.poly){x.fillStyle='#fff';x.beginPath();o.poly.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.shift){/* もとの字の一部（線）を、上下左右に動かす */const [sx,sy,sw,sh]=o.shift,dx=o.dx||0,dy=o.dy||0;x.drawImage(P0,sx*S,sy*S,sw*S,sh*S,(sx+dx)*S,(sy+dy)*S,sw*S,sh*S);}
   if(o.part){/* 別の字の一部を、ここにはめこむ */const t=document.createElement('canvas');t.width=t.height=400;const y=t.getContext('2d');glyph(y,o.part);if(o.cut){/* はめこむ字の一部を、先に消しておく（はらいを短くするなど） */y.save();y.globalCompositeOperation='destination-out';y.beginPath();o.cut.forEach(([a,b],i)=>i?y.lineTo(a*S,b*S):y.moveTo(a*S,b*S));y.closePath();y.fill();y.restore();}
-   const [sx,sy,sw,sh]=o.src,[dx,dy,dw,dh]=o.dst||o.src;x.fillStyle='#fff';if(o.clear)x.fillRect(dx*S,dy*S,dw*S,dh*S);/* smear：横にちぢめて細くなった縦の線を、横に少しずつずらして重ねて太くする */const sm=o.smear||0,n=sm?Math.ceil(sm*S):0;for(let k=-n;k<=n;k++)x.drawImage(t,sx*S,sy*S,sw*S,sh*S,dx*S+k*0.5,dy*S,dw*S,dh*S);}
+   const [sx,sy,sw,sh]=o.src,[dx,dy,dw,dh]=o.dst||o.src;x.fillStyle='#fff';if(o.clear)x.fillRect(dx*S,dy*S,dw*S,dh*S);/* smear：横にちぢめて細くなった縦の線を、横に少しずつずらして重ねて太くする */const sxm=o.smear||0,sym=o.smearY||0,nx=Math.ceil(sxm*S),ny=Math.ceil(sym*S);
+   /* 小さくして細くなった線を、まわりに少しずつずらして重ねて、元の字と同じ太さにする（横：smear、たて：smearY） */
+   for(let kx=-nx;kx<=nx;kx++)for(let ky=-ny;ky<=ny;ky++){if(nx&&ny&&(kx*kx)/(nx*nx)+(ky*ky)/(ny*ny)>1)continue;x.drawImage(t,sx*S,sy*S,sw*S,sh*S,dx*S+kx*0.5,dy*S+ky*0.5,dw*S,dh*S);}}
  } return c;}
 window.show=function(list){const o=document.getElementById('o');for(const [label,ok,bad] of list){const d=document.createElement('div');d.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px';
  const a=make(ok,[]),b=make(bad.ch,bad.ops);for(const c of [a,b]){c.style.cssText='width:200px;height:200px;border:1px solid #ccc'}const r=document.createElement('div');r.style.display='flex';r.style.gap='6px';r.append(a,b);
