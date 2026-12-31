@@ -25,7 +25,7 @@ function make(ch,ops){const P0=pristine(ch);const c=document.createElement('canv
   if(o.ink){/* 縦の線のふちを、上と下のきれいな所をつないで、まっすぐにぬり直す */x.fillStyle=INK;x.beginPath();o.ink.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.poly){x.fillStyle='#fff';x.beginPath();o.poly.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.shift){/* もとの字の一部（線）を、上下左右に動かす */const [sx,sy,sw,sh]=o.shift,dx=o.dx||0,dy=o.dy||0;x.drawImage(P0,sx*S,sy*S,sw*S,sh*S,(sx+dx)*S,(sy+dy)*S,sw*S,sh*S);}
-  if(o.part){/* 別の字の一部を、ここにはめこむ */const t=document.createElement('canvas');t.width=t.height=400;const y=t.getContext('2d');glyph(y,o.part);
+  if(o.part){/* 別の字の一部を、ここにはめこむ */const t=document.createElement('canvas');t.width=t.height=400;const y=t.getContext('2d');glyph(y,o.part);if(o.cut){/* はめこむ字の一部を、先に消しておく（はらいを短くするなど） */y.save();y.globalCompositeOperation='destination-out';y.beginPath();o.cut.forEach(([a,b],i)=>i?y.lineTo(a*S,b*S):y.moveTo(a*S,b*S));y.closePath();y.fill();y.restore();}
    const [sx,sy,sw,sh]=o.src,[dx,dy,dw,dh]=o.dst||o.src;x.fillStyle='#fff';if(o.clear)x.fillRect(dx*S,dy*S,dw*S,dh*S);/* smear：横にちぢめて細くなった縦の線を、横に少しずつずらして重ねて太くする */const sm=o.smear||0,n=sm?Math.ceil(sm*S):0;for(let k=-n;k<=n;k++)x.drawImage(t,sx*S,sy*S,sw*S,sh*S,dx*S+k*0.5,dy*S,dw*S,dh*S);}
  } return c;}
 window.show=function(list){const o=document.getElementById('o');for(const [label,ok,bad] of list){const d=document.createElement('div');d.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px';
