@@ -13,6 +13,15 @@ function make(ch,ops){const P0=pristine(ch);const c=document.createElement('canv
  for(const o of ops){
   if(o.erase){x.fillStyle='#fff';const [a,b,w,h]=o.erase;x.fillRect(a*S,b*S,w*S,h*S);}
   if(o.brush) brush(x,o.brush,o.w0,o.w1);
+  if(o.flood){/* 消したい線だけを見つけて消す：目じるしの点からつながっている黒い所を、決めた範囲の中だけで消す */
+   const W=400,mask=P0.getContext('2d').getImageData(0,0,W,W).data,img=x.getImageData(0,0,W,W),d=img.data;
+   const clip=new Path2D();const cl=o.clip;clip.moveTo(cl[0][0]*S,cl[0][1]*S);for(let i=1;i<cl.length;i++)clip.lineTo(cl[i][0]*S,cl[i][1]*S);clip.closePath();
+   const inC=new Uint8Array(W*W);for(let j=0;j<W;j++)for(let i=0;i<W;i++)inC[j*W+i]=x.isPointInPath(clip,i+.5,j+.5)?1:0;
+   const seen=new Uint8Array(W*W),q=[];const sx=Math.round(o.flood[0]*S),sy=Math.round(o.flood[1]*S);q.push(sy*W+sx);seen[sy*W+sx]=1;
+   const dark=p=>mask[p*4+3]>6;
+   while(q.length){const p=q.pop(),i=p%W,j=(p-i)/W;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(seen[np]||!inC[np]||!dark(np))continue;seen[np]=1;q.push(np);}}
+   const R=o.grow||1;for(let j=0;j<W;j++)for(let i=0;i<W;i++){const p=j*W+i;if(!seen[p])continue;for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(!inC[np])continue;d[np*4]=d[np*4+1]=d[np*4+2]=255;d[np*4+3]=255;}}
+   x.putImageData(img,0,0);}
   if(o.ink){/* 縦の線のふちを、上と下のきれいな所をつないで、まっすぐにぬり直す */x.fillStyle=INK;x.beginPath();o.ink.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.poly){x.fillStyle='#fff';x.beginPath();o.poly.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.shift){/* もとの字の一部（線）を、上下左右に動かす */const [sx,sy,sw,sh]=o.shift,dx=o.dx||0,dy=o.dy||0;x.drawImage(P0,sx*S,sy*S,sw*S,sh*S,(sx+dx)*S,(sy+dy)*S,sw*S,sh*S);}
