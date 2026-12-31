@@ -23,7 +23,11 @@ function make(ch,ops){const P0=pristine(ch);const c=document.createElement('canv
    q.push(sy*W+sx);seen[sy*W+sx]=1;
    while(q.length){const p=q.pop(),i=p%W,j=(p-i)/W;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(seen[np]||!inC[np]||!dark(np))continue;seen[np]=1;q.push(np);}}
    const R=o.grow||1;for(let j=0;j<W;j++)for(let i=0;i<W;i++){const p=j*W+i;if(!seen[p])continue;for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(!inC[np])continue;d[np*4]=d[np*4+1]=d[np*4+2]=255;d[np*4+3]=255;}}
-   x.putImageData(img,0,0);}
+   x.putImageData(img,0,0);
+   /* move：見つけた線を消したあと、その線をずらした所にかき直す（線と線の間をそろえる） */
+   if(o.move){const [mx,my]=o.move,t=document.createElement('canvas');t.width=t.height=W;const tc=t.getContext('2d'),ti=tc.createImageData(W,W),td=ti.data;
+    for(let j=0;j<W;j++)for(let i=0;i<W;i++){const p=j*W+i;if(!seen[p])continue;for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=W)continue;const np=nj*W+ni;if(!inC[np])continue;for(let c=0;c<4;c++)td[np*4+c]=mask[np*4+c];}}
+    tc.putImageData(ti,0,0);x.drawImage(t,mx*S,my*S);}}
   if(o.ink){/* 縦の線のふちを、上と下のきれいな所をつないで、まっすぐにぬり直す */x.fillStyle=INK;x.beginPath();o.ink.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.poly){x.fillStyle='#fff';x.beginPath();o.poly.forEach(([a,b],i)=>i?x.lineTo(a*S,b*S):x.moveTo(a*S,b*S));x.closePath();x.fill();}
   if(o.shift){/* もとの字の一部（線）を、上下左右に動かす */const [sx,sy,sw,sh]=o.shift,dx=o.dx||0,dy=o.dy||0;x.drawImage(P0,sx*S,sy*S,sw*S,sh*S,(sx+dx)*S,(sy+dy)*S,sw*S,sh*S);}
