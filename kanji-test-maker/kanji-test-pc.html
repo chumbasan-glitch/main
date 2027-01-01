@@ -1289,6 +1289,9 @@ function mqParts(q){
   }
   else if(q.t === "ji"){ gi = [...word].indexOf(q.k); if(gi < 0 || !MQG[q.k]) return null; }
   const ci = (q.t === "ji" || q.t === "ok") && MQG0[q.k] ? [...word].indexOf(q.k) : -1;
+  /* 読みがなは、送りがなもふくめて言葉全体に1つ（送りがなの答えが分からないように） */
+  const full = parseMarkup(str).filter(it => it.tgt && !it.sp).map(it => it.base ? rdMain(it) : it.text).join("");
+  rb.length = 0; if(rb !== null && /[一-鿿々]/.test(word)) rb.push({start:0, len:[...wrong].length, rd:full});
   return {pre, word, wrong, gi, ci, post, rb};
 }
 function mqAvail(k, t){ const e = MQ[k]; return !!(e && e[t] && mqParts({k, t, s:e[t].s})); }
