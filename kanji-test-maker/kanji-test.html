@@ -196,7 +196,7 @@ h2.sec{margin:0;font-size:17px}
   <header class="top">
     <h1>カンジーツクール</h1>
     <span class="sub">光村図書・縦書き／漢字の小テストと漢字ノートを、かんたんに作って印刷できます</span>
-    <span class="ver" title="このページの版">ver 12.0（2027.01.01）</span>
+    <span class="ver" title="このページの版">ver 12.1（2027.01.01）</span>
   </header>
 
   <div class="layout">
@@ -204,7 +204,7 @@ h2.sec{margin:0;font-size:17px}
       <div class="seg mode-seg" id="segMode">
         <button type="button" data-v="test">漢字テスト</button>
         <button type="button" data-v="note">漢字ノート</button>
-        <button type="button" data-v="mq">まちがい探しテスト</button>
+        <button type="button" data-v="mq">漢字まちがい探し</button>
       </div>
       <button class="gs-open" type="button" id="gsOpen">🔍 この字何年で習う？</button>
       <div class="step note-only">
@@ -1261,7 +1261,7 @@ function printPages(){
   return [false, true].map(ans => ({label:ans ? "答え（先生用）" : "問題", suffix:ans ? "_答え" : "_問題", draw:(c, px) => (state.mode === "mq" ? drawMq : drawPage)(c, ans, px)}));
 }
 
-/* ---------- まちがい探しテスト ---------- */
+/* ---------- 漢字まちがい探し ---------- */
 const MQ_TYPES = ["kei", "on", "oku", "ji"];
 const MQ_NAME = {kei:"形", on:"使い方", oku:"送りがな", ji:"字の形", ok:"まちがいなし"};
 /* まちがいの字（MQ_IMG）と、同じ書体の正しい字（MQ_IMG0）。正しい字も画像にして、字の形だけで答えが分からないようにする */
@@ -1364,7 +1364,7 @@ function mqTokens(q, pt){
   return T;
 }
 const mqLow = () => state.grade <= 2;
-function mqTitle(){ return state.grade >= 6 ? "まちがい探しテスト" : "まちがいさがしテスト"; }
+function mqTitle(){ return state.grade >= 6 ? "漢字まちがい探し" : state.grade >= 3 ? "漢字まちがいさがし" : "かんじまちがいさがし"; }
 function mqHow(){
   const low = mqLow();
   if(state.mqform === "fix") return low ? "――せんの ことばに まちがいが あれば、ただしく なおして かきましょう。まちがいが なければ 〇を かきましょう。" : "――線の言葉にまちがいがあれば、正しく直して書きましょう。まちがいがなければ〇を書きましょう。";
@@ -1744,7 +1744,7 @@ function baseName(){
   const unit = us.length ? us[0].name.split("／")[0].replace(/[「」\s]/g, "") + (us.length > 1 ? "ほか" : "") : "";
   const d = new Date(), pad = n => String(n).padStart(2, "0");
   if(state.mode === "note") return "カンジーツクール_ノート_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
-  if(state.mode === "mq") return "カンジーツクール_まちがい探し_" + state.grade + "年_" + unit + "_" + mqs.length + "問_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+  if(state.mode === "mq") return "カンジーツクール_漢字まちがい探し_" + state.grade + "年_" + unit + "_" + mqs.length + "問_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
   return "カンジーツクール_テスト_" + state.grade + "年_" + unit + "_" + qs.length + "問_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
 }
 const PRINT_PX = 200 / 25.4;
