@@ -155,6 +155,7 @@ body.mq .test-only:not(.mq-too),body:not(.mq) .mq-only{display:none!important}
 .q .s{font-family:"Klee One",serif;font-size:15px;min-width:0}
 .q .s u{text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
 .q .gimg{height:1.25em;vertical-align:-0.3em}
+.q .mq-rd{font-size:12px;color:var(--ink-soft)}
 .q .mq-ans{margin-left:10px;font-family:inherit;font-size:12.5px;color:var(--red);font-weight:700;white-space:nowrap}
 .q .seg button{padding:5px 9px;font-size:13px}
 @media (max-width:560px){.q{grid-template-columns:30px 34px 1fr}.q .s{grid-column:1/-1}.q .seg{grid-column:3}.q .alt{grid-column:1/-1;justify-self:start}}
@@ -289,10 +290,13 @@ h2.sec{margin:0;font-size:17px}
         <p class="hint" id="mqformNote"></p>
         <div id="mqnoneBox">
           <span class="hint">まちがいのない問題（答えが〇の問題）</span>
-          <div class="seg" id="segMqnone">
-            <button type="button" data-v="none">なし</button>
-            <button type="button" data-v="few">少し</button>
-            <button type="button" data-v="many">多め</button>
+          <div class="row">
+            <div class="stepper">
+              <button type="button" id="mqokMinus" aria-label="1問へらす">−</button>
+              <input id="mqokCnt" type="number" min="0" max="19" inputmode="numeric" aria-label="まちがいのない問題の数">
+              <button type="button" id="mqokPlus" aria-label="1問ふやす">＋</button>
+            </div>
+            <span class="hint" id="mqokInfo"></span>
           </div>
         </div>
       </div>
@@ -564,7 +568,7 @@ const MAX_Q = 20;
 const isBig = n => n === 25 || n === 50;
 const SPLITS = {25:[8, 8, 9], 50:[13, 13, 13, 11]};
 function fixCount(n){ n = Math.round(+n) || 10; if(isBig(n)) return n; if(n > MAX_Q) return n > 25 ? 50 : 25; return Math.max(1, n); }
-const DEFAULTS = { grade:6, sel:{6:[1]}, off:{}, count:10, order:"random", rw:"half", box:"long", paper:"auto", label:"", bonus:"off", bratio:"5", newbox:"off", fsz:0, score:"count", wakachi:"off", style:"normal", fixbox:"long", fixlabel:"直し", boxpart:"word", mode:"test", ngrid:"g7", ncontent:"model", ntrace:"2", nyomi:"on", npaper:"B5", nhead:"kanji", mqtypes:{kei:true, on:true, oku:true, ji:true}, mqform:"fix", mqnone:"few", mqcount:10, ntext:"", nrows:null, nshow:0 };
+const DEFAULTS = { grade:6, sel:{6:[1]}, off:{}, count:10, order:"random", rw:"half", box:"long", paper:"auto", label:"", bonus:"off", bratio:"5", newbox:"off", fsz:0, score:"count", wakachi:"off", style:"normal", fixbox:"long", fixlabel:"直し", boxpart:"word", mode:"test", ngrid:"g7", ncontent:"model", ntrace:"2", nyomi:"on", npaper:"B5", nhead:"kanji", mqtypes:{kei:true, on:true, oku:true, ji:true}, mqform:"fix", mqok:1, mqcount:10, ntext:"", nrows:null, nshow:0 };
 let state = JSON.parse(JSON.stringify(DEFAULTS));
 function load(){
   try{
@@ -1271,19 +1275,24 @@ function mqParts(q){
   const str = (SENT[q.k] || [])[q.s]; if(!str) return null;
   const learned = currentLearned();
   let pre = "", word = "", post = "", seen = false;
+  const rb = []; /* 線の言葉の読みがな：{start, len, rd}（正しい言葉での位置） */
   for(const it of parseMarkup(str)){
     if(it.sp) continue;
-    if(it.tgt){ word += it.base || it.text; seen = true; continue; }
+    if(it.tgt){ const w = it.base || it.text; if(it.base) rb.push({start:[...word].length, len:[...w].length, rd:rdMain(it)}); word += w; seen = true; continue; }
     const t = it.base ? ([...it.base].every(learned) ? it.base : rdMain(it)) : it.text;
     if(seen) post += t; else pre += t;
   }
   let wrong = word, gi = -1;
   const e = (MQ[q.k] || {})[q.t];
   if(q.t === "kei" || q.t === "on"){ if(!word.includes(q.k)) return null; wrong = word.replace(q.k, e.w); }
-  else if(q.t === "oku"){ if(!word.includes(q.k + e.ok)) return null; wrong = word.replace(q.k + e.ok, q.k + e.w); }
+  else if(q.t === "oku"){
+    if(!word.includes(q.k + e.ok)) return null; wrong = word.replace(q.k + e.ok, q.k + e.w);
+    const p = [...word.slice(0, word.indexOf(q.k + e.ok))].length + 1, d = [...e.w].length - [...e.ok].length;
+    for(const r of rb) if(r.start >= p) r.start += d;
+  }
   else if(q.t === "ji"){ gi = [...word].indexOf(q.k); if(gi < 0 || !MQG[q.k]) return null; }
   const ci = (q.t === "ji" || q.t === "ok") && MQG0[q.k] ? [...word].indexOf(q.k) : -1;
-  return {pre, word, wrong, gi, ci, post};
+  return {pre, word, wrong, gi, ci, post, rb};
 }
 function mqAvail(k, t){ const e = MQ[k]; return !!(e && e[t] && mqParts({k, t, s:e[t].s})); }
 function mqPool(){ return selectedPool().filter(k => !state.off[k]); }
@@ -1291,7 +1300,7 @@ function mqTypesOn(){ return MQ_TYPES.filter(t => state.mqtypes && state.mqtypes
 function mqCands(){ const out = []; for(const k of mqPool()) for(const t of mqTypesOn()) if(mqAvail(k, t)) out.push({k, t, s:MQ[k][t].s}); return out; }
 function mqOkCount(n){
   if(state.mqform !== "fix" || !mqTypesOn().length) return 0;
-  return state.mqnone === "many" ? Math.round(n * 0.3) : state.mqnone === "few" ? Math.max(1, Math.round(n * 0.1)) : 0;
+  return Math.max(0, Math.min(n - 1, Math.round(+state.mqok) || 0));
 }
 function mqGenerate(){
   const N = state.mqcount, byK = {};
@@ -1417,7 +1426,7 @@ function drawMq(canvas, answer, pxPerMm){
   const V = rh - nd - 3 - (fix ? boxH + 4 : 0);
   const rows = mqs.map(q => { const pt = mqParts(q); return {q, pt, T:pt ? mqTokens(q, pt) : []}; });
   const units = T => T.reduce((a, t) => a + (t.lab != null ? 0.78 : 1), 0);
-  const fs = Math.min(cw * 0.52, 9, V / Math.max(1, ...rows.map(r => units(r.T))));
+  const fs = Math.min(cw * (fix ? 0.44 : 0.52), 9, V / Math.max(1, ...rows.map(r => units(r.T))));
   let qi = 0;
   splits.forEach((cnt, r) => {
     const rowTop = M + r * (rh + gap);
@@ -1427,7 +1436,7 @@ function drawMq(canvas, answer, pxPerMm){
       /* 番号（丸つき） */
       circle(cx, rowTop + nd / 2, nd / 2 - 0.2, 0.3);
       setFont(nd * (qi + 1 >= 10 ? 0.5 : 0.62)); ctx.fillText(String(qi + 1), P(cx), P(rowTop + nd / 2 + nd * 0.03));
-      let y = rowTop + nd + 3, l0 = -1, l1 = -1;
+      let y = rowTop + nd + 3, l0 = -1, l1 = -1; const ys = [];
       const corr = q.flip ? 1 : 0;
       for(const t of T){
         const u = t.lab != null ? 0.78 : 1, h = fs * u, cy = y + h / 2;
@@ -1438,10 +1447,20 @@ function drawMq(canvas, answer, pxPerMm){
           const im = (t.g ? MQ_IMG : MQ_IMG0)[q.k], sz = fs / 0.92; ctx.save(); ctx.globalCompositeOperation = "multiply";
           ctx.drawImage(im, P(cx - sz / 2), P(cy - sz * 0.52), P(sz), P(sz)); ctx.restore();
         } else { setFont(fs); vchar(t.ch, cx, cy, fs); }
-        if(t.line){ if(l0 < 0) l0 = y; l1 = y + h; }
+        if(t.line){ if(l0 < 0) l0 = y; l1 = y + h; ys.push(y); }
         y += h;
       }
-      if(l0 >= 0) line(cx + fs * 0.62, l0 + fs * 0.04, cx + fs * 0.62, l1 - fs * 0.04, 0.35);
+      if(l0 >= 0){
+        const lx = cx + fs * 0.58;
+        line(lx, l0 + fs * 0.04, lx, l1 - fs * 0.04, 0.35);
+        /* 線の右に、正しい言葉の読みがな */
+        for(const r of (pt ? pt.rb : [])){
+          if(r.start >= ys.length) continue;
+          const y0 = ys[r.start], y1 = ys[Math.min(ys.length, r.start + r.len) - 1] + fs, rl = [...r.rd].length;
+          const rf = Math.min(fs * 0.4, (y1 - y0) * 1.25 / rl);
+          setFont(rf, 500); vtext(r.rd, lx + 0.7 + rf * 0.55, (y0 + y1) / 2 - rf * rl / 2, rf);
+        }
+      }
       if(fix){
         const by = rowTop + rh - boxH;
         rect(cx - bw / 2, by, bw, boxH, 0.35);
@@ -1472,7 +1491,9 @@ function renderMq(){
   }
   const tot = mqCands().length;
   $("mqTypeInfo").textContent = mqTypesOn().length ? "作れる問題 " + tot + "問" : "";
-  setSeg($("segMqform"), state.mqform); setSeg($("segMqnone"), state.mqnone);
+  setSeg($("segMqform"), state.mqform);
+  $("mqokCnt").value = mqOkCount(state.mqcount); $("mqokCnt").max = state.mqcount - 1;
+  $("mqokInfo").textContent = "問（" + state.mqcount + "問のうち）";
   $("mqnoneBox").hidden = state.mqform !== "fix";
   $("mqformNote").textContent = state.mqform === "fix" ? "線の言葉がまちがっていれば、下の□に正しく直して書きます。まちがいがなければ〇を書きます。" : "（　）の中の2つの言葉から、正しい方の記号に〇をつけます。";
   $("mqCnt").value = state.mqcount;
@@ -1489,7 +1510,7 @@ function mqSetCount(v){ state.mqcount = Math.max(5, Math.min(20, Math.round(+v) 
 function mqHtml(q, pt){
   const esc = s => s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
   const w = (str, g) => [...str].map((ch, i) => i === g ? '<img class="gimg" alt="' + esc(ch) + '（まちがいの字）" src="' + MQ_IMG[q.k].src + '">' : esc(ch)).join("");
-  if(state.mqform === "fix") return esc(pt.pre) + "<u>" + w(pt.wrong, pt.gi) + "</u>" + esc(pt.post);
+  if(state.mqform === "fix") return esc(pt.pre) + "<u>" + w(pt.wrong, pt.gi) + "</u>" + (pt.rb.length ? '<span class="mq-rd">（' + esc(pt.rb.map(r => r.rd).join("・")) + "）</span>" : "") + esc(pt.post);
   const ws = q.flip ? [w(pt.wrong, pt.gi), w(pt.word, -1)] : [w(pt.word, -1), w(pt.wrong, pt.gi)];
   return esc(pt.pre) + "（ア " + ws[0] + "・イ " + ws[1] + "）" + esc(pt.post);
 }
@@ -2018,7 +2039,10 @@ bindSeg("segBratio", "bratio", false);
 bindSeg("segNewbox", "newbox", false);
 bindSeg("segScore", "score", false);
 bindSeg("segMqform", "mqform", true);
-bindSeg("segMqnone", "mqnone", true);
+function mqSetOk(v){ state.mqok = Math.max(0, Math.min(state.mqcount - 1, Math.round(+v) || 0)); persist(); mqGenerate(); renderAll(); }
+$("mqokMinus").addEventListener("click", () => mqSetOk(mqOkCount(state.mqcount) - 1));
+$("mqokPlus").addEventListener("click", () => mqSetOk(mqOkCount(state.mqcount) + 1));
+$("mqokCnt").addEventListener("change", e => mqSetOk(e.target.value));
 $("mqMinus").addEventListener("click", () => mqSetCount(state.mqcount - 1));
 $("mqPlus").addEventListener("click", () => mqSetCount(state.mqcount + 1));
 $("mqCnt").addEventListener("change", e => mqSetCount(e.target.value));
