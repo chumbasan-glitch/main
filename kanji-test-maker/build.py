@@ -17,7 +17,8 @@ for gr in (1,2,3,4,5,6):
       l=l.rstrip('\n')
       if not l.strip(): continue
       p=l.split('\t'); short[p[0]]=p[1:]
-data='const GRADE_CHARS = %s;\nconst UNITS = %s;\nconst SENT = %s;\nconst SHORT = %s;'%(json.dumps(g,ensure_ascii=False),json.dumps(units,ensure_ascii=False),json.dumps(sent,ensure_ascii=False),json.dumps(short,ensure_ascii=False))
+MQ=open('mq/mqdata.json').read().strip(); MQG=open('mq/glyphs.json').read().strip(); MQG0=open('mq/glyphs0.json').read().strip()
+data='const GRADE_CHARS = %s;\nconst UNITS = %s;\nconst SENT = %s;\nconst SHORT = %s;'%(json.dumps(g,ensure_ascii=False),json.dumps(units,ensure_ascii=False),json.dumps(sent,ensure_ascii=False),json.dumps(short,ensure_ascii=False))+'\nconst MQ = '+MQ+';\nconst MQG = '+MQG+';\nconst MQG0 = '+MQG0+';'
 t=open('template.html').read().replace('/*DATA*/',data)
 # 公開中のページで先生が反映した例文の変更を引きつぐ
 import os
