@@ -102,6 +102,12 @@ for k,ss in SENT.items():
         for q in ONC[1:]:
             if q[3]!=c and q[3] not in alts: alts.append(q[3])
         rec['p']['on']={'s':si,'i':ii,'w':c,'alt':alts[:4],'real':real}
+    # 先生の見直しで決めたもの
+    if k=='小' and 'oku' in rec['p']: rec['p']['oku']['w']='いさい'
+    if k=='多':
+        for si_,it_ in enumerate(P):
+            ii=[i for i,x in enumerate(it_) if x['t'] and x.get('b')=='多']
+            if ii: rec['p']['on']={'s':si_,'i':ii[0],'w':'大','alt':[],'real':False}; break
     if k in GLY: rec['p']['ji']={'s':0,'i':[i for i,x in enumerate(P[0]) if x['t'] and x.get('b')==k][0]}
     out.append(rec)
 json.dump({'recs':out,'sent':SENT},open('gen.json','w'),ensure_ascii=False)
